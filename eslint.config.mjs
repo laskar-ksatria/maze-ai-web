@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Skrip & aset milik skill agent, bukan kode aplikasi.
+    ".claude/**",
   ]),
 ]);
 

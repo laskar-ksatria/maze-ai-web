@@ -1,26 +1,246 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+/* ── Palet kit: 16 warna + satu warna panel UI ─────────────────────────── */
+@theme {
+  --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --color-ink: #07080b;
+  --color-night: #0d0f14;
+  --color-panel: #151923;
+  --color-panel-2: #1b2030;
+  --color-wall: #2b3347;
+  --color-steel: #575a6f;
+  --color-sand: #d9d2c0;
+  --color-dusk: #a39cab;
+  --color-cream: #f4ecd0;
+  --color-amber: #ffb627;
+  --color-rust: #c2553f;
+  --color-butter: #ffe28a;
+  --color-mint: #3ddc84;
+  --color-teal: #1f8f78;
+  --color-lime: #b8f27c;
+  --color-coral: #ff5a5f;
+  --color-sky: #4cc9f0;
+
+  /* bayangan keras ala pixel (tanpa blur) */
+  --shadow-px-sm: 3px 3px 0 0 #07080b;
+  --shadow-px: 4px 4px 0 0 #07080b;
+  --shadow-px-lg: 8px 8px 0 0 #07080b;
+
+  --container-site: 95rem;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-blink: blink 1.05s steps(1, end) infinite;
+  --animate-marquee: marquee 48s linear infinite;
+  --animate-drop: drop 0.56s steps(4, end) both;
+  --animate-rise: rise 0.8s var(--ease-out-expo) both;
+  --animate-crt-on: crt 0.42s var(--ease-out-expo) both;
+  --animate-crt-off: crt-off 0.2s ease-in both;
+  --animate-log-in: log-in 0.18s steps(3, end) both;
+  --animate-pulse-px: pulse-px 1.2s steps(2, end) infinite;
+  --animate-chevron: chevron-fall 1.6s steps(5, end) infinite;
+  --animate-scan: scan 1.2s steps(12, end) infinite;
+
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes marquee {
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+  @keyframes drop {
+    from {
+      transform: translateY(-0.45em);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
+  }
+  @keyframes crt {
+    0% {
+      transform: scale(0.6, 0.012);
+      opacity: 0;
+    }
+    30% {
+      transform: scale(1, 0.012);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1, 1);
+    }
+  }
+  /* kebalikan crt: layar mengempis jadi garis lalu titik */
+  @keyframes crt-off {
+    55% {
+      transform: scale(1, 0.012);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(0, 0.012);
+      opacity: 0;
+    }
+  }
+  @keyframes log-in {
+    from {
+      opacity: 0;
+      transform: translateX(-6px);
+    }
+  }
+  @keyframes pulse-px {
+    50% {
+      opacity: 0.35;
+    }
+  }
+  /* progress bar tak tentu (loading): blok menyapu dari kiri ke kanan per langkah pixel */
+  @keyframes scan {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+  /* indikator scroll: chevron jatuh sambil memudar, bergerak per "piksel" */
+  @keyframes chevron-fall {
+    0% {
+      transform: translateY(-10px);
+      opacity: 0;
+    }
+    35% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(14px);
+      opacity: 0;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --font-sans: var(--font-plex), ui-monospace, monospace;
+  --font-mono: var(--font-plex), ui-monospace, monospace;
+  --font-pixel: var(--font-silkscreen), ui-monospace, monospace;
+  --font-heading: var(--font-silkscreen), ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
 }
+
+/* Situs ini hanya punya tema gelap; token shadcn dipetakan ke palet kit. */
+:root {
+  --background: #0d0f14;
+  --foreground: #d9d2c0;
+  --card: #151923;
+  --card-foreground: #d9d2c0;
+  --popover: #151923;
+  --popover-foreground: #d9d2c0;
+  --primary: #ffb627;
+  --primary-foreground: #07080b;
+  --secondary: #151923;
+  --secondary-foreground: #d9d2c0;
+  --muted: #1b2030;
+  --muted-foreground: #a39cab;
+  --accent: #1b2030;
+  --accent-foreground: #ffb627;
+  --destructive: #ff5a5f;
+  --border: #2b3347;
+  --input: #2b3347;
+  --ring: #ffb627;
+  --radius: 0rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply bg-background font-sans;
+    scroll-padding-top: 1rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  ::selection {
+    @apply bg-amber text-ink;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@utility pixelated {
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+@utility bg-grid {
+  background-image:
+    linear-gradient(--alpha(var(--color-wall) / 35%) 1px, transparent 1px),
+    linear-gradient(90deg, --alpha(var(--color-wall) / 35%) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@utility bg-checker {
+  background: repeating-conic-gradient(var(--color-panel-2) 0 25%, var(--color-panel) 0 50%) 0 0 / 16px 16px;
+}
+
+@utility bg-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    --alpha(var(--color-ink) / 0%) 0 2px,
+    --alpha(var(--color-ink) / 22%) 2px 3px
+  );
+}
+
+/* 9-slice gelembung pikiran dari bubble9.png. border-image tidak punya utilitas Tailwind. */
+@utility bubble-9 {
+  border-style: solid;
+  border-width: 16px;
+  border-image: url("/assets/bubble9.png") 8 fill / 16px stretch;
+  image-rendering: pixelated;
+}
+
