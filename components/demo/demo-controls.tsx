@@ -1,30 +1,43 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { PixelButton } from "@/components/ui/pixel-button";
 import { PixelIcon } from "@/components/kit/pixel-icon";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LogViewer } from "@/components/demo/demo-log";
-import { useReducedMotion, useSimSnapshot, useSimStatus } from "@/lib/hooks";
-import { getSim, type SimStatus } from "@/lib/maze/sim";
+import { useGameResult, useGameSnapshot, useGameStatus, useReducedMotion } from "@/lib/hooks";
+import { getGame, isBusyStatus, type Difficulty, type Result, type Status } from "@/lib/maze/game";
 
 /** Tombol utama berganti peran mengikuti alur: generate → (fetch) → play → (selesai) labirin baru. */
-const PRIMARY: Record<SimStatus, { label: string; aria: string; icon: "dice" | "play" | "busy" }> = {
+const PRIMARY: Record<Status, { label: string; aria: string; icon: "dice" | "play" | "busy" }> = {
   empty: { label: "Generate maze", aria: "Generate a new random maze", icon: "dice" },
   loading: { label: "Loading…", aria: "Fetching a maze from the server", icon: "busy" },
-  error: { label: "Try again", aria: "Try fetching a maze again", icon: "dice" },
+  error: { label: "Try again", aria: "Try generating a maze again", icon: "dice" },
   generating: { label: "Carving…", aria: "Generating the maze", icon: "busy" },
-  idle: { label: "Play", aria: "Play the demo", icon: "play" },
-  running: { label: "Running…", aria: "Demo is running", icon: "busy" },
+  idle: { label: "Play", aria: "Let the AI play this maze", icon: "play" },
+  starting: { label: "Starting…", aria: "Starting the run", icon: "busy" },
+  running: { label: "Running…", aria: "The AI is playing", icon: "busy" },
+  stopping: { label: "Stopping…", aria: "Stopping the run", icon: "busy" },
   done: { label: "New maze", aria: "Generate a new random maze", icon: "dice" },
+  expired: { label: "New maze", aria: "Generate a new random maze", icon: "dice" },
+};
+
+export const OUTCOME: Record<Result["reason"], { label: string; tone: string }> = {
+  exit: { label: "escaped", tone: "text-mint" },
+  stopped: { label: "stopped", tone: "text-sand" },
+  limit: { label: "gave up", tone: "text-coral" },
+  error: { label: "model error", tone: "text-coral" },
+  interrupted: { label: "interrupted", tone: "text-coral" },
 };
 
 export function useDemoActions() {
-  const status = useSimStatus();
+  const status = useGameStatus();
   const reduce = useReducedMotion();
 
   const primary = (reveal = false) => {
-    const sim = getSim();
-    if (sim.status === "running" || sim.status === "generating" || sim.status === "loading") return;
+    const game = getGame();
+    if (isBusyStatus(game.status)) return;
     if (reveal) {
       // dari bar bawah: bawa demo ke layar dulu supaya prosesnya terlihat
       const demo = document.getElementById("demo");
@@ -32,31 +45,46 @@ export function useDemoActions() {
         demo.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
       }
     }
-    if (sim.status === "idle") sim.play();
-    else void sim.generate(!reduce);
+    if (game.status === "idle") void game.play();
+    else void game.generate(!reduce);
   };
-  const reset = () => getSim().reset();
+  const reset = () => getGame().reset();
+  const stop = () => void getGame().stop();
 
-  return { status, primary, reset };
+  return { status, primary, reset, stop };
 }
 
 function PlayResetButtons({ reveal = false, className }: { reveal?: boolean; className?: string }) {
-  const { status, primary, reset } = useDemoActions();
-  const busy = status === "running" || status === "generating" || status === "loading";
+  const { status, primary, reset, stop } = useDemoActions();
+  const busy = isBusyStatus(status);
+  const playing = status === "starting" || status === "running" || status === "stopping";
   const p = PRIMARY[status];
 
   return (
     <div className={cn("flex gap-3", className)}>
-      <PixelButton
-        tone="dark"
-        onClick={reset}
-        disabled={status === "empty"}
-        aria-label="Reset: clear the maze and start over"
-        className="mr-1"
-      >
-        <PixelIcon name="brain" />
-        Reset
-      </PixelButton>
+      {playing ? (
+        <PixelButton
+          tone="dark"
+          onClick={stop}
+          aria-disabled={status !== "running" || undefined}
+          aria-label="Stop: end this run now"
+          className="mr-1 aria-disabled:cursor-default aria-disabled:opacity-60"
+        >
+          <PixelIcon name="stop" />
+          Stop
+        </PixelButton>
+      ) : (
+        <PixelButton
+          tone="dark"
+          onClick={reset}
+          disabled={status === "empty"}
+          aria-label="Reset: clear the maze and start over"
+          className="mr-1"
+        >
+          <PixelIcon name="brain" />
+          Reset
+        </PixelButton>
+      )}
       <PixelButton
         onClick={() => primary(reveal)}
         aria-disabled={busy || undefined}
@@ -76,33 +104,118 @@ function PlayResetButtons({ reveal = false, className }: { reveal?: boolean; cla
   );
 }
 
-/** Baris atas demo: status di kiri; kanan = tombol Logs (+ Reset & aksi utama di desktop; di mobile keduanya di bar bawah). */
-export function DemoControls() {
-  const snap = useSimSnapshot();
-  return (
-    <div className="flex items-center justify-between gap-6">
-      <p className="font-mono text-sm text-muted-foreground tabular-nums" aria-live="off">
-        {snap.status === "empty" ? (
-          "no maze yet"
-        ) : snap.status === "loading" ? (
-          <span className="text-amber">fetching maze…</span>
-        ) : snap.status === "error" ? (
-          <span className="text-coral">couldn&apos;t load a maze</span>
-        ) : snap.status === "generating" ? (
-          <span className="text-amber">carving maze…</span>
+/** Teks status ringkas di kiri baris kontrol. */
+function StatusText() {
+  const snap = useGameSnapshot();
+  const result = useGameResult();
+  const steps = (tail: ReactNode) => (
+    <>
+      steps <span className="text-sand">{snap.steps}</span>
+      {tail}
+    </>
+  );
+
+  switch (snap.status) {
+    case "empty":
+      return "no maze yet";
+    case "loading":
+      return <span className="text-amber">fetching maze…</span>;
+    case "error":
+      return <span className="text-coral">something went wrong</span>;
+    case "generating":
+      return <span className="text-amber">carving maze…</span>;
+    case "expired":
+      return <span className="text-dusk">maze expired</span>;
+    case "idle":
+      return steps(<span className="text-amber"> · ready</span>);
+    case "starting":
+      return steps(<span className="text-amber"> · starting…</span>);
+    case "stopping":
+      return steps(<span className="text-amber"> · stopping…</span>);
+    case "running":
+      return steps(
+        snap.link === "reconnecting" ? (
+          <span className="text-coral"> · reconnecting…</span>
+        ) : snap.waiting !== null ? (
+          <span className="text-amber"> · in line #{snap.waiting}</span>
         ) : (
-          <>
-            steps <span className="text-sand">{snap.steps}</span>
-            {snap.status === "idle" && <span className="text-amber"> · ready</span>}
-            {snap.status === "running" && <span className="text-mint"> · running</span>}
-            {snap.status === "done" && <span className="text-sky"> · done</span>}
-          </>
-        )}
-      </p>
+          <span className="text-mint"> · live</span>
+        ),
+      );
+    case "done":
+      return steps(result && <span className={OUTCOME[result.reason].tone}> · {OUTCOME[result.reason].label}</span>);
+  }
+}
+
+const DIFFICULTY: Record<Difficulty, { label: string; hint: string }> = {
+  normal: { label: "Normal", hint: "fewer forks, longer walks" },
+  hard: { label: "Hard", hint: "more forks and dead ends" },
+};
+
+/**
+ * Pilihan difficulty + bentuk map sekarang. Toggle menampilkan pilihan pengunjung, atau
+ * difficulty map yang diberikan server bila pengunjung belum memilih. Terkunci selama
+ * map dimuat atau dimainkan.
+ */
+function DifficultyBar() {
+  const snap = useGameSnapshot();
+  const reduce = useReducedMotion();
+  const busy = isBusyStatus(snap.status);
+  const value = snap.choice ?? (snap.hasMap ? snap.difficulty : null) ?? "";
+  const shape =
+    snap.hasMap && snap.junctions !== null
+      ? `${snap.junctions} junctions${snap.deadEnds !== null ? ` · ${snap.deadEnds} dead ends` : ""}`
+      : null;
+
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <div className="flex items-center gap-3">
-        <LogViewer />
-        <PlayResetButtons className="hidden md:flex" />
+        <span id="difficulty-label" className="font-pixel text-sm text-sand">
+          Difficulty
+        </span>
+        <ToggleGroup
+          type="single"
+          value={value}
+          onValueChange={(v) => v && getGame().setDifficulty(v as Difficulty, !reduce)}
+          aria-labelledby="difficulty-label"
+          disabled={busy}
+          spacing={1}
+        >
+          {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
+            <ToggleGroupItem
+              key={d}
+              value={d}
+              className="h-11 min-w-11 border-2 border-wall bg-panel px-3 font-pixel text-xs text-sand hover:border-amber hover:bg-panel hover:text-amber focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber active:scale-95 data-[state=on]:border-amber data-[state=on]:bg-amber data-[state=on]:text-ink"
+            >
+              {DIFFICULTY[d].label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
+      <p className="text-sm text-muted-foreground tabular-nums">
+        {shape ?? (value ? DIFFICULTY[value].hint : "the server picks until you choose")}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Atas demo. Baris 1: status di kiri; kanan = tombol Logs (+ Reset/Stop & aksi utama di desktop;
+ * di mobile keduanya di bar bawah). Baris 2: difficulty.
+ */
+export function DemoControls() {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-6">
+        <p className="min-w-0 font-mono text-sm text-muted-foreground tabular-nums" aria-live="off">
+          <StatusText />
+        </p>
+        <div className="flex shrink-0 items-center gap-3">
+          <LogViewer />
+          <PlayResetButtons className="hidden md:flex" />
+        </div>
+      </div>
+      <DifficultyBar />
     </div>
   );
 }

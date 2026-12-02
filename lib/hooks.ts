@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { ensureKit, getKitState, getServerKitState, subscribeKit } from "@/lib/kit/kit";
-import { EMPTY_LINES, SERVER_SNAPSHOT, getSim } from "@/lib/maze/sim";
+import { EMPTY_LINES, SERVER_SNAPSHOT, getGame } from "@/lib/maze/game";
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
 
@@ -28,36 +28,42 @@ export function useKit() {
   return state;
 }
 
-const subSim = (fn: () => void) => getSim().subscribe(fn);
-const snapSim = () => getSim().getSnapshot();
+const subGame = (fn: () => void) => getGame().subscribe(fn);
+const snapGame = () => getGame().getSnapshot();
 const serverSnap = () => SERVER_SNAPSHOT;
 
-export function useSimSnapshot() {
-  return useSyncExternalStore(subSim, snapSim, serverSnap);
+export function useGameSnapshot() {
+  return useSyncExternalStore(subGame, snapGame, serverSnap);
 }
 
-const subLog = (fn: () => void) => getSim().subscribeLog(fn);
-const linesSim = () => getSim().getLines();
+const subLog = (fn: () => void) => getGame().subscribeLog(fn);
+const linesGame = () => getGame().getLines();
 const serverLines = () => EMPTY_LINES;
 
-export function useSimLog() {
-  return useSyncExternalStore(subLog, linesSim, serverLines);
+export function useGameLog() {
+  return useSyncExternalStore(subLog, linesGame, serverLines);
 }
 
-const statusSim = () => getSim().status;
+const statusGame = () => getGame().status;
 const serverStatus = () => SERVER_SNAPSHOT.status;
 
-/** Hanya status run (idle/running/done); tidak re-render tiap langkah. */
-export function useSimStatus() {
-  return useSyncExternalStore(subSim, statusSim, serverStatus);
+/** Hanya status game; tidak re-render tiap langkah. */
+export function useGameStatus() {
+  return useSyncExternalStore(subGame, statusGame, serverStatus);
 }
 
-const errorSim = () => getSim().error;
-const serverError = () => null;
+const problemGame = () => getGame().getProblem();
+const resultGame = () => getGame().getResult();
+const none = () => null;
 
-/** Alasan gagal mengambil labirin (null bila tidak ada error). */
-export function useSimError() {
-  return useSyncExternalStore(subSim, errorSim, serverError);
+/** Judul + pesan error yang sedang ditampilkan (null bila tidak ada). */
+export function useGameProblem() {
+  return useSyncExternalStore(subGame, problemGame, none);
+}
+
+/** Hasil game terakhir (event `end`), null sebelum selesai. */
+export function useGameResult() {
+  return useSyncExternalStore(subGame, resultGame, none);
 }
 
 const DESKTOP = "(min-width: 768px)";

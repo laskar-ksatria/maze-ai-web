@@ -4,7 +4,7 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-site items-center justify-between gap-4 px-4 py-4 text-sm text-muted-foreground sm:px-6 lg:px-8">
         <p className="flex min-w-0 items-baseline gap-2">
           <span className="shrink-0 font-pixel text-sand">Maze AI</span>
-          <span className="hidden truncate sm:inline">· local simulation, not yet connected to a model</span>
+          <span className="hidden truncate sm:inline">· a small AI model, live over SSE</span>
         </p>
         <a
           href="#top"

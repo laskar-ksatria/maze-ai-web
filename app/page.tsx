@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/site/site-footer";
 import { DemoBar } from "@/components/demo/demo-controls";
 import { MotionDirector } from "@/components/site/motion-director";
 import { HeroGuide } from "@/components/site/hero-guide";
+import { VisitBeacon } from "@/components/site/visit-beacon";
 
 export default function Home() {
   return (
@@ -25,6 +26,7 @@ export default function Home() {
       {/* robot pemandu melayang, hanya tablet & desktop */}
       <HeroGuide className="hidden md:flex" />
       <MotionDirector />
+      <VisitBeacon />
     </>
   );
 }

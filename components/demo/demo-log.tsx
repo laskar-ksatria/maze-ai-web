@@ -23,20 +23,24 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { TerminalLog } from "@/components/demo/terminal-log";
-import { useIsDesktop, useSimStatus } from "@/lib/hooks";
+import { useGameStatus, useIsDesktop } from "@/lib/hooks";
+import type { Status } from "@/lib/maze/game";
 
-const DOT = {
+const DOT: Record<Status, string> = {
   empty: "bg-dusk",
   loading: "bg-amber motion-safe:animate-blink",
   error: "bg-coral",
   generating: "bg-amber motion-safe:animate-blink",
   idle: "bg-amber",
+  starting: "bg-amber motion-safe:animate-blink",
   running: "bg-mint motion-safe:animate-blink",
+  stopping: "bg-amber motion-safe:animate-blink",
   done: "bg-sky",
-} as const;
+  expired: "bg-dusk",
+};
 
 const TITLE = "Terminal log";
-const DESCRIPTION = "Every step, bump, and decision the robot makes.";
+const DESCRIPTION = "Every thought, step, and wall hit from the AI driving the robot.";
 
 /**
  * Tombol "Logs". Desktop: terminal muncul sebagai popup (Dialog) dengan efek layar CRT.
@@ -45,13 +49,18 @@ const DESCRIPTION = "Every step, bump, and decision the robot makes.";
  */
 export function LogViewer() {
   const desktop = useIsDesktop();
-  const status = useSimStatus();
+  const status = useGameStatus();
   const [open, setOpen] = useState(false);
 
-  // tombol pixel gelap seperti Reset; min-h-14 = tinggi wajah Reset/Play (ikon pixel 32px + padding)
+  // mobile: ringkas, 44px (target sentuh minimum), karena berdiri sendiri di baris status.
+  // md+: min-h-14 = tinggi wajah Reset/Play di sebelahnya (ikon pixel 32px + padding)
   const trigger = (
-    <PixelButton tone="dark" className="mr-1" faceClassName="min-h-14 px-3.5">
-      <TerminalWindowIcon aria-hidden className="size-5 text-amber" />
+    <PixelButton
+      tone="dark"
+      className="mr-1"
+      faceClassName="min-h-11 gap-2 px-3 py-2 text-xs md:min-h-14 md:gap-2.5 md:px-3.5 md:text-sm"
+    >
+      <TerminalWindowIcon aria-hidden className="size-4 text-amber md:size-5" />
       Logs
       <i aria-hidden className={cn("size-2", DOT[status])} />
     </PixelButton>
@@ -68,7 +77,7 @@ export function LogViewer() {
             e.preventDefault();
             (e.target as HTMLElement).querySelector<HTMLElement>('[role="log"]')?.focus();
           }}
-          className="flex h-[min(46rem,calc(100dvh-4rem))] flex-col gap-0 bg-transparent p-0 shadow-px-lg shadow-black/60 ring-0 sm:max-w-5xl"
+          className="flex h-[min(36rem,calc(100dvh-6rem))] flex-col gap-0 bg-transparent p-0 shadow-px-lg shadow-black/60 ring-0 sm:max-w-3xl"
         >
           <DialogTitle className="sr-only">{TITLE}</DialogTitle>
           <DialogDescription className="sr-only">{DESCRIPTION}</DialogDescription>

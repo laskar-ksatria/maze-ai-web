@@ -25,15 +25,16 @@ export function Hero() {
           </h1>
 
           <p className="text-lg leading-relaxed text-pretty text-sand motion-safe:animate-rise motion-safe:[animation-delay:350ms] sm:text-xl">
-            <span className="md:hidden">A little robot that learns its way out of a maze in three tries.</span>
+            <span className="md:hidden">A little robot, steered by a small AI model, finds its way out of a maze it can&apos;t see.</span>
             <span className="hidden md:inline">
-              A little robot that learns its way out of a maze. On the first try it&apos;s lost, on the second it maps
-              every corridor, and on the third it walks the shortest route straight out.
+              A little robot, steered by a small AI model, finds its way out of a maze it can&apos;t see. It only knows
+              the cells next to it, so it thinks out loud, maps every corridor it walks, and keeps going until it
+              reaches the exit.
             </span>
           </p>
           <p className="hidden text-base leading-relaxed text-pretty text-muted-foreground motion-safe:animate-rise motion-safe:[animation-delay:450ms] md:block">
-            Generate a maze of your own, press play, and watch it learn: the real maze on one side, the map in its
-            head on the other, and every step logged to a live terminal.
+            Generate a maze of your own, press play, and watch it work: the real maze on one side, the map in its
+            head on the other, and every thought and step in a live terminal.
           </p>
 
           <div className="flex flex-col gap-4 pt-1 motion-safe:animate-rise motion-safe:[animation-delay:550ms] sm:flex-row">

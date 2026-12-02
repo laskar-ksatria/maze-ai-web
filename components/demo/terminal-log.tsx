@@ -6,8 +6,8 @@ import { CopyIcon, ArrowDownIcon, TrashIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useSimLog, useSimSnapshot } from "@/lib/hooks";
-import { TOTAL_CELLS, fmtTime, getSim, type LogKind, type LogLine } from "@/lib/maze/sim";
+import { useGameLog, useGameSnapshot } from "@/lib/hooks";
+import { fmtTime, getGame, type LogKind, type LogLine, type Server, type Status } from "@/lib/maze/game";
 
 type Filter = "all" | "move" | "event" | "sys";
 
@@ -22,6 +22,7 @@ const GROUP: Record<LogKind, Filter> = {
   move: "move",
   bump: "event",
   think: "event",
+  guard: "event",
   map: "event",
   win: "event",
   sys: "sys",
@@ -34,6 +35,7 @@ const STYLE: Record<LogKind, { label: string; tag: string; msg: string }> = {
   move: { label: "MOVE", tag: "text-dusk", msg: "text-sand/75" },
   bump: { label: "BUMP", tag: "text-coral", msg: "text-sand" },
   think: { label: "THINK", tag: "text-amber", msg: "text-butter" },
+  guard: { label: "GUARD", tag: "text-rust", msg: "text-sand" },
   map: { label: "MAP", tag: "text-sky", msg: "text-sand" },
   win: { label: "WIN", tag: "text-mint", msg: "text-lime" },
   sys: { label: "SYS", tag: "text-dusk", msg: "text-dusk" },
@@ -42,15 +44,27 @@ const STYLE: Record<LogKind, { label: string; tag: string; msg: string }> = {
   err: { label: "ERR", tag: "text-coral", msg: "text-coral" },
 };
 
-const BADGE = {
+const BADGE: Record<Status, { label: string; text: string; dot: string }> = {
   empty: { label: "no maze", text: "text-dusk", dot: "bg-dusk" },
   loading: { label: "fetching", text: "text-amber", dot: "bg-amber motion-safe:animate-blink" },
   error: { label: "error", text: "text-coral", dot: "bg-coral" },
   generating: { label: "carving", text: "text-amber", dot: "bg-amber motion-safe:animate-blink" },
   idle: { label: "ready", text: "text-amber", dot: "bg-amber" },
+  starting: { label: "starting", text: "text-amber", dot: "bg-amber motion-safe:animate-blink" },
   running: { label: "live", text: "text-mint", dot: "bg-mint motion-safe:animate-blink" },
+  stopping: { label: "stopping", text: "text-amber", dot: "bg-amber motion-safe:animate-blink" },
   done: { label: "done", text: "text-sky", dot: "bg-sky" },
-} as const;
+  expired: { label: "expired", text: "text-dusk", dot: "bg-dusk" },
+};
+
+/** Subjudul bilah terminal, dari GET /health. */
+const SERVER_LABEL: Record<Server, string> = {
+  unknown: "maze-ai@lab · connecting to the maze server",
+  up: "maze-ai@lab · live model over SSE",
+  mock: "maze-ai@lab · mock model (built-in teacher)",
+  llm_down: "maze-ai@lab · model offline",
+  unreachable: "maze-ai@lab · maze server unreachable",
+};
 const SEGMENTS = 20;
 
 function lineText(l: LogLine) {
@@ -65,8 +79,8 @@ function lineText(l: LogLine) {
  */
 export function TerminalLog({ variant, action }: { variant: "dialog" | "drawer"; action?: ReactNode }) {
   const inDrawer = variant === "drawer";
-  const lines = useSimLog();
-  const snap = useSimSnapshot();
+  const lines = useGameLog();
+  const snap = useGameSnapshot();
   const [filter, setFilter] = useState<Filter>("all");
   const [follow, setFollow] = useState(true);
   const [mark, setMark] = useState(0);
@@ -101,8 +115,9 @@ export function TerminalLog({ variant, action }: { variant: "dialog" | "drawer";
     }
   };
 
-  const pct = Math.round((snap.known / TOTAL_CELLS) * 100);
-  const filled = Math.round((snap.known / TOTAL_CELLS) * SEGMENTS);
+  const share = snap.totalPath ? snap.knownPath / snap.totalPath : 0;
+  const pct = Math.round(share * 100);
+  const filled = Math.round(share * SEGMENTS);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col border-2 border-wall bg-ink">
@@ -115,7 +130,7 @@ export function TerminalLog({ variant, action }: { variant: "dialog" | "drawer";
         </span>
         <span className="font-pixel text-sm text-sand">run.log</span>
         <span className="hidden truncate text-sm text-muted-foreground sm:inline">
-          maze-ai@lab · local simulation, not connected to a model
+          {SERVER_LABEL[snap.server]}
         </span>
         <span
           className={cn("ml-auto flex shrink-0 items-center gap-2 font-pixel text-xs", BADGE[snap.status].text)}
@@ -159,7 +174,7 @@ export function TerminalLog({ variant, action }: { variant: "dialog" | "drawer";
           </Button>
           <Button
             variant="ghost"
-            onClick={() => getSim().clearLog()}
+            onClick={() => getGame().clearLog()}
             className="relative after:absolute after:inset-x-0 after:-inset-y-1.5 h-8 px-2 text-xs sm:px-2.5 text-muted-foreground hover:text-coral active:scale-95"
           >
             <TrashIcon aria-hidden />
@@ -172,7 +187,7 @@ export function TerminalLog({ variant, action }: { variant: "dialog" | "drawer";
         className={
           inDrawer
             ? "flex min-h-0 flex-1 flex-col"
-            : "grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-1"
+            : "grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto]"
         }
       >
         {/* log */}
@@ -223,14 +238,18 @@ export function TerminalLog({ variant, action }: { variant: "dialog" | "drawer";
           )}
         </div>
 
-        {/* statistik: di bawah log (md), di kolom kanan (lg). Tidak ada di drawer mobile. */}
+        {/* statistik: satu baris di bawah log supaya popup tetap ringkas. Tidak ada di drawer mobile. */}
         {!inDrawer && (
           <aside
             aria-label="Run stats"
-            className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-10 gap-y-4 border-t border-panel p-4 text-sm lg:grid-cols-1 lg:content-start lg:items-stretch lg:border-t-0 lg:border-l"
+            className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-8 border-t border-panel px-4 py-3 text-sm"
           >
-            <Stat label="steps" value={snap.steps} />
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-x-6 gap-y-3">
+              <Stat label="steps" value={snap.steps} />
+              <Stat label="wall hits" value={snap.wallHits} tone={snap.wallHits ? "text-coral" : "text-sand"} />
+              <Stat label="model calls" value={snap.calls} />
+            </div>
+            <div className="flex flex-col gap-1.5">
               <div className="flex justify-between text-muted-foreground">
                 <span>map known</span>
                 <span className="text-sky tabular-nums">{pct}%</span>
@@ -248,7 +267,7 @@ export function TerminalLog({ variant, action }: { variant: "dialog" | "drawer";
                 ))}
               </div>
               <div className="text-muted-foreground tabular-nums">
-                {snap.known}/{TOTAL_CELLS} cells
+                {snap.totalPath ? `${snap.knownPath}/${snap.totalPath} path cells` : "no map yet"}
               </div>
             </div>
           </aside>
@@ -261,7 +280,7 @@ export function TerminalLog({ variant, action }: { variant: "dialog" | "drawer";
 function Stat({ label, value, tone = "text-sand" }: { label: string; value: number | string; tone?: string }) {
   return (
     <div className="flex flex-col">
-      <span className="text-muted-foreground">{label}</span>
+      <span className="whitespace-nowrap text-muted-foreground">{label}</span>
       <span className={cn("font-pixel text-2xl leading-tight tabular-nums", tone)}>{value}</span>
     </div>
   );

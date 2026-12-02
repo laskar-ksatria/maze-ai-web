@@ -27,7 +27,7 @@ const plexMono = localFont({
 export const metadata: Metadata = {
   title: "Maze AI · Watch a robot learn its way out of a maze",
   description:
-    "A little robot learns to escape a maze in three attempts: lost, then mapping, then the shortest route. A live pixel-art demo with a terminal log, running entirely in your browser.",
+    "A small AI model steers a pixel robot out of a maze it can't see. Watch it live: the real maze, the map in its head, and every thought in a terminal log.",
 };
 
 export const viewport: Viewport = {

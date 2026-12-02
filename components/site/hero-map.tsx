@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { spr, tile, wallMask } from "@/lib/kit/kit";
 import { onTick } from "@/lib/kit/ticker";
-import { carveMaze } from "@/lib/maze/sim";
+import { carveMaze } from "@/lib/maze/carve";
 import { useKit, useReducedMotion } from "@/lib/hooks";
 
 const CELL = 32; // 1 tile 16px tampil 2×
@@ -54,7 +54,7 @@ export function HeroMap() {
       canvas.style.width = `${cols * CELL}px`;
       canvas.style.height = `${rows * CELL}px`;
       ctx.imageSmoothingEnabled = false;
-      grid = carveMaze(11, cols, rows, Math.floor((cols * rows) / 30)).grid;
+      grid = carveMaze(11, cols, rows, Math.floor((cols * rows) / 30));
       life = new Float32Array(cols * rows);
       dots = new Float32Array(cols * rows);
       alive.clear();
