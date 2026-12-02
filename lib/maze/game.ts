@@ -111,7 +111,8 @@ export type GameSnapshot = {
 
 export type Anim =
   | { k: "step"; to: P; revealed: [number, number, Cell][]; dur: number }
-  | { k: "bump"; at: P; dir: Dir; dur: number }
+  /** hit: tabrakan sudah dihitung (saat animasinya mulai) */
+  | { k: "bump"; at: P; dir: Dir; dur: number; hit?: boolean }
   | { k: "do"; run: () => void; dur: 0 };
 
 /** Satu langkah animasi generate: op penggalian + durasinya (ms). */
@@ -1062,9 +1063,16 @@ export class MazeGame {
       this.steps++;
       for (const [x, y, v] of a.revealed) this.reveal(x, y, v);
     } else if (a.k === "bump") {
-      this.steps++;
-      this.wallHits++;
+      this.hitWall(a);
     }
+  }
+
+  /** Backend menghitung tabrakan sebagai satu langkah juga (stats.steps = sel + tabrakan). */
+  private hitWall(a: Extract<Anim, { k: "bump" }>) {
+    if (a.hit) return;
+    a.hit = true;
+    this.steps++;
+    this.wallHits++;
   }
 
   private reveal(x: number, y: number, v: Cell) {
@@ -1121,7 +1129,10 @@ export class MazeGame {
         a.run();
         continue;
       }
-      if (this.eT === 0 && a.k === "bump") this.pos = a.at; // selaraskan dengan posisi di server
+      if (this.eT === 0 && a.k === "bump") {
+        this.pos = a.at; // selaraskan dengan posisi di server
+        this.hitWall(a); // efek benturan digambar sejak awal animasi, jadi angkanya ikut naik di sini
+      }
       const need = a.dur - this.eT;
       if (left < need) {
         this.eT += left;

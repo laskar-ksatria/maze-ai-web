@@ -47,6 +47,7 @@
   --animate-pulse-px: pulse-px 1.2s steps(2, end) infinite;
   --animate-chevron: chevron-fall 1.6s steps(5, end) infinite;
   --animate-scan: scan 1.2s steps(12, end) infinite;
+  --animate-wall-hit: wall-hit 0.32s steps(4, end) both;
 
   @keyframes blink {
     50% {
@@ -107,6 +108,21 @@
   @keyframes pulse-px {
     50% {
       opacity: 0.35;
+    }
+  }
+  /* penghitung tabrakan: angka tersentak sebentar setiap robot menabrak dinding */
+  @keyframes wall-hit {
+    0% {
+      transform: translateX(-3px);
+    }
+    33% {
+      transform: translateX(3px);
+    }
+    66% {
+      transform: translateX(-1px);
+    }
+    100% {
+      transform: none;
     }
   }
   /* progress bar tak tentu (loading): blok menyapu dari kiri ke kanan per langkah pixel */

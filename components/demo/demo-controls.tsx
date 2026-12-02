@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { PixelButton } from "@/components/ui/pixel-button";
 import { PixelIcon } from "@/components/kit/pixel-icon";
@@ -104,13 +104,39 @@ function PlayResetButtons({ reveal = false, className }: { reveal?: boolean; cla
   );
 }
 
+/**
+ * "walls N": jumlah tabrakan dinding, dihitung dari event `bump` saat animasinya diputar.
+ * Angka merah setelah tabrakan pertama, dan tersentak setiap ada tabrakan baru.
+ */
+function WallHits({ value }: { value: number }) {
+  // nilai sebelumnya disimpan di state (bukan efek) supaya tidak tersentak saat pertama tampil
+  const [seen, setSeen] = useState(value);
+  const [pulse, setPulse] = useState(0);
+  if (value !== seen) {
+    setSeen(value);
+    if (value > seen) setPulse(pulse + 1);
+  }
+  return (
+    <>
+      {" · walls "}
+      <span
+        key={pulse}
+        className={cn("inline-block", value ? "text-coral" : "text-sand", pulse > 0 && "motion-safe:animate-wall-hit")}
+      >
+        {value}
+      </span>
+    </>
+  );
+}
+
 /** Teks status ringkas di kiri baris kontrol. */
 function StatusText() {
   const snap = useGameSnapshot();
   const result = useGameResult();
-  const steps = (tail: ReactNode) => (
+  const steps = (tail: ReactNode, walls = true) => (
     <>
       steps <span className="text-sand">{snap.steps}</span>
+      {walls && <WallHits value={snap.wallHits} />}
       {tail}
     </>
   );
@@ -127,7 +153,7 @@ function StatusText() {
     case "expired":
       return <span className="text-dusk">maze expired</span>;
     case "idle":
-      return steps(<span className="text-amber"> · ready</span>);
+      return steps(<span className="text-amber"> · ready</span>, false);
     case "starting":
       return steps(<span className="text-amber"> · starting…</span>);
     case "stopping":
