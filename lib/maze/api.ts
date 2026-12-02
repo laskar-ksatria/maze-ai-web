@@ -2,13 +2,11 @@
  * Klien REST + SSE untuk backend Maze AI (pixel-maze-backend).
  * Rujukan: docs/frontend-api.md di repo backend.
  *
- * NEXT_PUBLIC_MAZE_API_KEY ikut terkirim ke browser. Key ini hanya penghalang
- * pemakaian sembarangan, bukan rahasia. SSE harus langsung ke backend (fungsi
- * Vercel punya batas durasi), jadi key tetap dibutuhkan di klien.
+ * Browser tidak pernah memegang URL atau API key backend: semua lewat proxy
+ * /api/maze/* (app/api/maze/[...path]/route.ts) yang menambahkan key di server.
  */
 
-export const API_URL = (process.env.NEXT_PUBLIC_MAZE_API_URL ?? "").trim().replace(/\/+$/, "");
-const API_KEY = (process.env.NEXT_PUBLIC_MAZE_API_KEY ?? "").trim();
+const BASE = "/api/maze";
 export const REQUEST_TIMEOUT_MS = 10_000;
 
 /* ── tipe data backend ───────────────────────────────────────────────── */
@@ -155,6 +153,8 @@ const MESSAGES: Record<string, string> = {
   shutting_down: "The maze server is restarting. Try again in a moment.",
   timeout: "The maze server took too long to answer.",
   network: "Couldn't reach the maze server. Check your connection and try again.",
+  upstream_unreachable: "The maze server is unreachable right now. Try again in a moment.",
+  upstream_timeout: "The maze server took too long to answer.",
   stream: "Couldn't open the live stream from the maze server.",
   bad_response: "The maze server sent something unexpected.",
   not_configured: "The maze server isn't configured for this site yet.",
@@ -206,8 +206,6 @@ function forgetSession() {
 type ApiInit = { method?: "GET" | "POST"; body?: object; signal?: AbortSignal; timeoutMs?: number };
 
 async function api<T>(path: string, { method = "GET", body, signal, timeoutMs = REQUEST_TIMEOUT_MS }: ApiInit = {}) {
-  if (!API_URL || !API_KEY) throw new ApiError(0, "not_configured", "NEXT_PUBLIC_MAZE_API_URL / _KEY is not set");
-
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   const relay = () => ctrl.abort();
@@ -215,13 +213,12 @@ async function api<T>(path: string, { method = "GET", body, signal, timeoutMs = 
   try {
     let res: Response;
     try {
-      res = await fetch(`${API_URL}${path}`, {
+      res = await fetch(`${BASE}${path}`, {
         method,
         cache: "no-store",
         signal: ctrl.signal,
         headers: {
           Accept: "application/json",
-          "X-API-Key": API_KEY,
           "X-Session-Id": getSessionId(),
           ...(body ? { "Content-Type": "application/json" } : {}),
         },
@@ -245,29 +242,28 @@ async function api<T>(path: string, { method = "GET", body, signal, timeoutMs = 
   }
 }
 
-const gamePath = (id: string) => `/api/games/${encodeURIComponent(id)}`;
+const gamePath = (id: string) => `/games/${encodeURIComponent(id)}`;
 
 /**
  * Buat map baru (level default backend). Game `ready` lama milik session ini otomatis expired.
  * Tanpa `difficulty`, server memakai MAZE_DIFFICULTY.
  */
 export async function createGame(difficulty: Difficulty | null, signal?: AbortSignal) {
-  const s = await api<Snapshot>("/api/games", { method: "POST", body: difficulty ? { difficulty } : undefined, signal });
+  const s = await api<Snapshot>("/games", { method: "POST", body: difficulty ? { difficulty } : undefined, signal });
   if (!isSnapshot(s)) throw new ApiError(201, "bad_response", "malformed snapshot");
   return s;
 }
 
 export const startGame = (id: string) => api<{ status: "queued" }>(`${gamePath(id)}/start`, { method: "POST" });
 export const stopGame = (id: string) => api<{ status: "stopping" }>(`${gamePath(id)}/stop`, { method: "POST" });
-export const listGames = (limit = 20) => api<{ games: GameSummary[] }>(`/api/games?limit=${limit}`);
+export const listGames = (limit = 20) => api<{ games: GameSummary[] }>(`/games?limit=${limit}`);
 export const recordVisit = () =>
-  api<{ new_visitor: boolean; first_visit_today: boolean; date: string }>("/api/visits", { method: "POST" });
+  api<{ new_visitor: boolean; first_visit_today: boolean; date: string }>("/visits", { method: "POST" });
 
-/** /health tanpa API key. 503 tetap membawa body (status "degraded"). null = server tidak terjangkau. */
+/** /health (publik di backend). 503 tetap membawa body (status "degraded"). null = server tidak terjangkau. */
 export async function getHealth(): Promise<Health | null> {
-  if (!API_URL) return null;
   try {
-    const res = await fetch(`${API_URL}/health`, { cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    const res = await fetch(`${BASE}/health`, { cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
     const body = (await res.json()) as Partial<Health>;
     return body?.llm ? (body as Health) : null;
   } catch {
@@ -275,14 +271,14 @@ export async function getHealth(): Promise<Health | null> {
   }
 }
 
-/** EventSource tidak bisa mengirim header: api_key dan last_event_id lewat query. */
+/**
+ * Sambungan baru memakai ?last_event_id=. Saat EventSource menyambung sendiri, browser
+ * mengirim header Last-Event-ID dan proxy meneruskannya.
+ */
 export function streamUrl(id: string, lastEventId?: number) {
-  const q = new URLSearchParams({ api_key: API_KEY });
-  if (lastEventId !== undefined) q.set("last_event_id", String(lastEventId));
-  return `${API_URL}${gamePath(id)}/stream?${q}`;
+  const q = lastEventId !== undefined ? `?last_event_id=${lastEventId}` : "";
+  return `${BASE}${gamePath(id)}/stream${q}`;
 }
-
-export const streamConfigured = () => Boolean(API_URL && API_KEY);
 
 /** Validasi bentuk minimal supaya canvas tidak membaca baris yang tidak ada. */
 export function isSnapshot(s: unknown): s is Snapshot {

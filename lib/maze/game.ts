@@ -32,7 +32,6 @@ import {
   listGames,
   startGame,
   stopGame,
-  streamConfigured,
   streamUrl,
   type Cell,
   type Dir,
@@ -516,10 +515,6 @@ export class MazeGame {
     }
     const id = readKey(ACTIVE_KEY);
     if (!id || this.status !== "empty") return;
-    if (!streamConfigured()) {
-      writeKey(ACTIVE_KEY, null);
-      return;
-    }
     this.resume(id, "silent");
   }
 
