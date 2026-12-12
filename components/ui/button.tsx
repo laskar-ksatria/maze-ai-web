@@ -21,9 +21,9 @@ const buttonVariants = cva(
         // Tombol pixel: wajah (span data-face) bergerak di atas blok bayangan
         // ::after, jadi hanya transform yang dianimasikan.
         pixel:
-          "group/px relative isolate border-0 bg-transparent p-0 font-pixel text-foreground after:absolute after:inset-0 after:-z-10 after:translate-1 after:bg-rust focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-amber active:not-aria-[haspopup]:translate-y-0",
-        "pixel-dark":
-          "group/px relative isolate border-0 bg-transparent p-0 font-pixel text-foreground after:absolute after:inset-0 after:-z-10 after:translate-1 after:bg-ink focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-amber active:not-aria-[haspopup]:translate-y-0",
+          "group/px relative isolate border-0 bg-transparent p-0 font-pixel text-foreground after:absolute after:inset-0 after:-z-10 after:translate-1 after:bg-primary-edge focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-ring active:not-aria-[haspopup]:translate-y-0",
+        "pixel-secondary":
+          "group/px relative isolate border-0 bg-transparent p-0 font-pixel text-foreground after:absolute after:inset-0 after:-z-10 after:translate-1 after:bg-secondary-edge focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-ring active:not-aria-[haspopup]:translate-y-0",
         tile: "border-2 border-wall bg-panel text-foreground hover:border-amber focus-visible:border-amber focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber active:not-aria-[haspopup]:translate-y-0 active:scale-95 aria-pressed:border-amber aria-pressed:bg-panel-2 data-[state=on]:border-amber",
       },
       size: {

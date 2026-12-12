@@ -1,22 +1,24 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
+// Warnanya token semantik, jadi tombol yang sama ikut berganti di tema malam dan `.day`.
 const faceVariants = cva(
-  "relative flex w-full items-center justify-center gap-2.5 transition-transform duration-100 ease-out group-hover/px:-translate-0.5 group-active/px:translate-1 group-disabled/px:translate-0 group-aria-disabled/px:translate-0 motion-reduce:transition-none",
+  "relative flex w-full items-center justify-center gap-2.5 border-2 transition-transform duration-100 ease-out group-hover/px:-translate-0.5 group-active/px:translate-1 group-disabled/px:translate-0 group-aria-disabled/px:translate-0 motion-reduce:transition-none",
   {
     variants: {
       tone: {
-        amber: "bg-amber text-ink",
-        dark: "border-2 border-wall bg-panel text-sand group-hover/px:border-amber group-hover/px:text-amber",
+        primary: "border-primary-line bg-primary text-primary-foreground",
+        secondary:
+          "border-border bg-secondary text-secondary-foreground group-hover/px:border-accent-foreground group-hover/px:bg-accent group-hover/px:text-accent-foreground",
       },
       size: {
-        md: "min-h-11 px-4 py-2.5 text-sm",
-        lg: "min-h-13 px-6 py-3.5 text-base",
+        md: "min-h-11 px-4 py-2 text-sm",
+        lg: "min-h-13 px-6 py-3 text-base",
       },
     },
-    defaultVariants: { tone: "amber", size: "md" },
+    defaultVariants: { tone: "primary", size: "md" },
   },
 );
 
@@ -24,20 +26,29 @@ type FaceProps = VariantProps<typeof faceVariants> & { children: ReactNode; face
 
 /** Tombol/link bergaya kartrid: blok bayangan tetap, wajahnya terangkat saat hover. */
 export function PixelButton({
-  tone = "amber",
+  tone = "primary",
   size = "md",
   href,
+  external = false,
   children,
   className,
   faceClassName,
   ...props
-}: FaceProps & Omit<ComponentProps<"button">, "children"> & { href?: string }) {
+}: FaceProps &
+  Omit<ComponentProps<"button">, "children"> & {
+    href?: string;
+    /** buka di tab baru */
+    external?: boolean;
+  }) {
   const face = <span className={cn(faceVariants({ tone, size }), faceClassName)}>{children}</span>;
-  const variant = tone === "amber" ? "pixel" : "pixel-dark";
+  const variant = tone === "primary" ? "pixel" : "pixel-secondary";
   if (href) {
     return (
       <Button asChild variant={variant} size="px" className={className}>
-        <a href={href}>{face}</a>
+        <a href={href} {...(external && { target: "_blank", rel: "noopener noreferrer" })}>
+          {face}
+          {external && <span className="sr-only"> (opens in a new tab)</span>}
+        </a>
       </Button>
     );
   }
@@ -45,5 +56,24 @@ export function PixelButton({
     <Button variant={variant} size="px" className={className} {...props}>
       {face}
     </Button>
+  );
+}
+
+/** Hanya rupa tombolnya, tanpa perilaku. Untuk lapisan dekoratif yang kliknya ditangani elemen lain. */
+export function PixelPlate({
+  tone = "primary",
+  size = "md",
+  children,
+  className,
+  faceClassName,
+  ...props
+}: FaceProps & Omit<ComponentProps<"span">, "children">) {
+  return (
+    <span
+      className={cn(buttonVariants({ variant: tone === "primary" ? "pixel" : "pixel-secondary", size: "px" }), className)}
+      {...props}
+    >
+      <span className={cn(faceVariants({ tone, size }), faceClassName)}>{children}</span>
+    </span>
   );
 }

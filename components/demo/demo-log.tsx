@@ -23,6 +23,7 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { TerminalLog } from "@/components/demo/terminal-log";
+import { track } from "@/lib/analytics";
 import { useGameStatus, useIsDesktop } from "@/lib/hooks";
 import type { Status } from "@/lib/maze/game";
 
@@ -51,12 +52,16 @@ export function LogViewer() {
   const desktop = useIsDesktop();
   const status = useGameStatus();
   const [open, setOpen] = useState(false);
+  const toggle = (next: boolean) => {
+    if (next) track("panel_open", { panel: "maze_logs" });
+    setOpen(next);
+  };
 
   // mobile: ringkas, 44px (target sentuh minimum), karena berdiri sendiri di baris status.
   // md+: min-h-14 = tinggi wajah Reset/Play di sebelahnya (ikon pixel 32px + padding)
   const trigger = (
     <PixelButton
-      tone="dark"
+      tone="secondary"
       className="mr-1"
       faceClassName="min-h-11 gap-2 px-3 py-2 text-xs md:min-h-14 md:gap-2.5 md:px-3.5 md:text-sm"
     >
@@ -68,7 +73,7 @@ export function LogViewer() {
 
   if (desktop) {
     return (
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={toggle}>
         <DialogTrigger asChild>{trigger}</DialogTrigger>
         <DialogContent
           showCloseButton={false}
@@ -106,7 +111,7 @@ export function LogViewer() {
     // lalu window.scrollTo saat tutup). Dengan scroll-behavior: smooth, pemulihan scroll itu
     // ikut teranimasi sehingga halaman terlihat naik-turun saat drawer ditutup. Kunci scroll
     // tetap ditangani Radix Dialog di bawah vaul.
-    <Drawer open={open} onOpenChange={setOpen} noBodyStyles repositionInputs={false}>
+    <Drawer open={open} onOpenChange={toggle} noBodyStyles repositionInputs={false}>
       <DrawerTrigger asChild>{trigger}</DrawerTrigger>
       <DrawerContent className="h-[94dvh] border-t-2 border-wall bg-night pb-[max(1rem,env(safe-area-inset-bottom))] data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:max-h-[94dvh]">
         <DrawerHeader className="flex-row items-center justify-between gap-3 px-4 pt-2 pb-2 text-left group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left">

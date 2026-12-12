@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { ensureKit, getKitState, getServerKitState, subscribeKit } from "@/lib/kit/kit";
 import { EMPTY_LINES, SERVER_SNAPSHOT, getGame } from "@/lib/maze/game";
-import { FARM_SERVER_SNAPSHOT, getFarm } from "@/lib/farm/sim";
+import { FARM_SERVER_VIEW, getFarm } from "@/lib/farm/store";
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
 
@@ -71,11 +71,18 @@ export function useGameResult() {
 
 const subFarm = (fn: () => void) => getFarm().subscribe(fn);
 const snapFarm = () => getFarm().getSnapshot();
-const serverFarm = () => FARM_SERVER_SNAPSHOT;
+const serverFarm = () => FARM_SERVER_VIEW;
 
-/** Status kebun, diperbarui ±5× per detik selama section terlihat. */
+/** Kebun yang sedang disiarkan backend, diperbarui setiap ada event. */
 export function useFarm() {
   return useSyncExternalStore(subFarm, snapFarm, serverFarm);
+}
+
+const asleepFarm = () => getFarm().getSnapshot().robot.inside;
+
+/** true selama robot petani tidur di rumah; hanya re-render saat ia masuk atau keluar. */
+export function useFarmerAsleep() {
+  return useSyncExternalStore(subFarm, asleepFarm, () => false);
 }
 
 function subscribeScroll(fn: () => void) {
@@ -86,14 +93,22 @@ function subscribeScroll(fn: () => void) {
     window.removeEventListener("resize", fn);
   };
 }
-const farmActive = () => {
-  const el = document.getElementById("farm");
-  return !!el && el.getBoundingClientRect().top < window.innerHeight / 2;
-};
 
-/** true begitu section Farm AI melewati tengah layar (dipakai bar aksi mobile). */
-export function useFarmActive() {
-  return useSyncExternalStore(subscribeScroll, farmActive, () => false);
+export type Section = "hero" | "maze" | "farm" | "footer";
+const topOf = (id: string) => document.getElementById(id)?.getBoundingClientRect().top ?? Infinity;
+
+/** Section yang sedang mengisi sebagian besar layar, dihitung dari bawah ke atas. */
+function sectionNow(): Section {
+  const vh = window.innerHeight;
+  if (topOf("credit") < vh * 0.6) return "footer";
+  if (topOf("farm") < vh * 0.5) return "farm";
+  if (topOf("demo") < vh * 0.6) return "maze";
+  return "hero";
+}
+
+/** Section aktif (dipakai dock navigasi dan bar aksi mobile). Server: hero. */
+export function useSection() {
+  return useSyncExternalStore(subscribeScroll, sectionNow, (): Section => "hero");
 }
 
 const DESKTOP = "(min-width: 768px)";

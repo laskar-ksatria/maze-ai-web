@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { GoogleTagManager } from "@next/third-parties/google";
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -25,10 +26,13 @@ const plexMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Maze AI · Watch a robot learn its way out of a maze",
+  title: "Maze AI & Farm AI · Two pixel robots at work",
   description:
-    "A small AI model steers a pixel robot out of a maze it can't see. Watch it live: the real maze, the map in its head, and every thought in a terminal log.",
+    "Two little robots you can watch in the browser. Maze AI is steered out of a maze it can't see by a small AI model, live. Farm AI runs a whole pixel farm on its own.",
 };
+
+/** ID container GTM dari environment server. Dibaca saat build; kosong = GTM tidak dimuat. */
+const GTM_ID = process.env.GTM_ID?.trim();
 
 export const viewport: Viewport = {
   themeColor: "#0d0f14",
@@ -41,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={cn("dark antialiased motion-safe:scroll-smooth", silkscreen.variable, plexMono.variable)}>
       <body className="min-h-dvh">
         {children}
+        {GTM_ID && <GoogleTagManager gtmId={GTM_ID} />}
         <Toaster position="bottom-center" offset={{ bottom: "1.5rem" }} mobileOffset={{ bottom: "6.5rem" }} />
       </body>
     </html>

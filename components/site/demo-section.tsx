@@ -1,20 +1,39 @@
 import { DemoControls } from "@/components/demo/demo-controls";
 import { MazeView } from "@/components/demo/maze-view";
+import { ProjectTitle } from "@/components/site/project-title";
 
+/**
+ * Section Maze AI, sisi malam. Judul, kontrol, dan kedua layar dirancang muat dalam satu layar
+ * laptop, jadi klik robot di hero langsung mendarat di demo yang siap dipakai.
+ */
 export function DemoSection() {
   return (
-    // Section Farm AI di bawahnya membuat halaman cukup panjang, jadi tidak perlu min-h lagi
-    // supaya scroll dari robot pemandu bisa membawa kontrol demo ke atas layar.
-    <section
-      id="demo"
-      aria-labelledby="demo-title"
-      className="mx-auto flex w-full max-w-site -scroll-mt-6 flex-col gap-6 px-4 pt-8 pb-16 sm:gap-10 sm:px-6 lg:-scroll-mt-22 lg:px-8 lg:pt-24 lg:pb-28"
-    >
-      <h2 id="demo-title" className="sr-only">
-        Live demo
-      </h2>
-      <DemoControls />
-      <MazeView />
+    <section id="demo" aria-labelledby="demo-title" className="relative isolate bg-night outline-none">
+      {/* kertas blueprint samar, sambungan dari labirin bawah tanah di hero */}
+      <div
+        aria-hidden
+        className="bg-grid absolute inset-x-0 top-0 -z-10 h-[36rem] [mask-image:linear-gradient(to_bottom,transparent,black_25%,transparent)]"
+      />
+      <div className="mx-auto flex w-full max-w-site flex-col gap-6 px-4 pt-10 pb-16 sm:gap-7 sm:px-6 sm:pt-16 lg:px-8 lg:pt-18 lg:pb-24">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+          <ProjectTitle
+            project="maze"
+            id="demo-title"
+            name="Maze AI"
+            className="text-amber [--drop:var(--color-rust)]"
+          />
+          <p data-reveal className="max-w-[68ch] text-base leading-relaxed text-pretty lg:pb-1">
+            A small AI model steers this robot through a maze it can&apos;t see.{" "}
+            <span className="hidden sm:inline">
+              It only knows the cells next to it, so it thinks out loud, maps every corridor it walks, and keeps going
+              until it finds the exit.
+            </span>
+            <span className="sm:hidden">Every wall it finds goes on the map in its head.</span>
+          </p>
+        </div>
+        <DemoControls />
+        <MazeView />
+      </div>
     </section>
   );
 }

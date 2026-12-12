@@ -7,7 +7,8 @@ import { PixelIcon } from "@/components/kit/pixel-icon";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LogViewer } from "@/components/demo/demo-log";
 import { FarmButtons } from "@/components/farm/farm-controls";
-import { useFarmActive, useGameResult, useGameSnapshot, useGameStatus, useReducedMotion } from "@/lib/hooks";
+import { track } from "@/lib/analytics";
+import { useGameResult, useGameSnapshot, useGameStatus, useReducedMotion, useSection } from "@/lib/hooks";
 import {
   getGame,
   isBusyStatus,
@@ -54,8 +55,13 @@ export function useDemoActions() {
         demo.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
       }
     }
-    if (game.status === "idle") void game.play();
-    else void game.generate(!reduce);
+    if (game.status === "idle") {
+      track("maze_play", { difficulty: game.difficulty ?? "default", mode: game.walkChoice });
+      void game.play();
+    } else {
+      track("maze_generate", { difficulty: game.choice ?? "default" });
+      void game.generate(!reduce);
+    }
   };
   const reset = () => getGame().reset();
   const stop = () => void getGame().stop();
@@ -73,7 +79,7 @@ function PlayResetButtons({ reveal = false, className }: { reveal?: boolean; cla
     <div className={cn("flex gap-3", className)}>
       {playing ? (
         <PixelButton
-          tone="dark"
+          tone="secondary"
           onClick={stop}
           aria-disabled={status !== "running" || undefined}
           aria-label="Stop: end this run now"
@@ -84,14 +90,15 @@ function PlayResetButtons({ reveal = false, className }: { reveal?: boolean; cla
         </PixelButton>
       ) : (
         <PixelButton
-          tone="dark"
+          tone="secondary"
           onClick={reset}
           disabled={status === "empty"}
           aria-label="Reset: clear the maze and start over"
           className="mr-1"
         >
           <PixelIcon name="brain" />
-          Reset
+          {/* layar 320 px: cukup ikon, supaya tombol utama tidak terpotong */}
+          <span className="max-[22.5rem]:hidden">Reset</span>
         </PixelButton>
       )}
       <PixelButton
@@ -301,14 +308,25 @@ export function DemoControls() {
 }
 
 /**
- * Bar bawah khusus mobile: aksi utama di jangkauan jempol. Berisi tombol maze, lalu
- * berganti ke tombol kebun begitu section Farm AI melewati tengah layar.
+ * Bar bawah khusus mobile: aksi utama di jangkauan jempol. Muncul di section Maze (tema malam)
+ * dan berganti ke tombol kebun di section Farm (tema siang). Hero punya tombolnya sendiri.
  */
 export function DemoBar() {
-  const farm = useFarmActive();
+  const section = useSection();
+  const shown = section === "maze" || section === "farm";
+  // isi terakhir dipertahankan selama bar meluncur keluar
+  const [last, setLast] = useState<"maze" | "farm">("maze");
+  if (shown && section !== last) setLast(section);
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-wall bg-night/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
-      {farm ? <FarmButtons /> : <PlayResetButtons reveal />}
+    <div
+      inert={!shown}
+      className={cn(
+        "fixed inset-x-0 bottom-0 z-40 border-t-2 border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[translate] duration-300 ease-out-expo motion-reduce:transition-none md:hidden",
+        last === "farm" && "day border-t-3",
+        !shown && "translate-y-full",
+      )}
+    >
+      {last === "farm" ? <FarmButtons /> : <PlayResetButtons reveal />}
     </div>
   );
 }

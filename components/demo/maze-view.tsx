@@ -6,6 +6,7 @@ import { PixelCanvas } from "@/components/kit/pixel-canvas";
 import { BubbleTail, PixelIcon } from "@/components/kit/pixel-icon";
 import { PixelButton } from "@/components/ui/pixel-button";
 import { OUTCOME, useDemoActions } from "@/components/demo/demo-controls";
+import { track } from "@/lib/analytics";
 import { onTick } from "@/lib/kit/ticker";
 import { drawMaze } from "@/lib/maze/draw";
 import { fmtTime, getGame, type Result, type Server, type Status } from "@/lib/maze/game";
@@ -23,6 +24,18 @@ function useGameDriver() {
     const game = getGame();
     return onTick((dt) => game.step(dt), { pre: true });
   }, [active]);
+
+  const result = useGameResult();
+  useEffect(() => {
+    if (!result) return;
+    const game = getGame();
+    track("maze_result", {
+      result: result.reason,
+      steps: result.stats.steps,
+      difficulty: game.difficulty ?? "default",
+      mode: game.walk ?? "corridor",
+    });
+  }, [result]);
 
   // sekali per halaman: status backend, dan lanjutkan game yang masih berjalan sebelum reload
   useEffect(() => {
@@ -166,7 +179,7 @@ function ResultCard({ result, onNew, onHide }: { result: Result; onNew: () => vo
         ))}
       </dl>
       <div className="mt-1 flex gap-3">
-        <PixelButton tone="dark" onClick={onHide} className="mr-1" aria-label="Hide the result and look at the maze">
+        <PixelButton tone="secondary" onClick={onHide} className="mr-1" aria-label="Hide the result and look at the maze">
           View maze
         </PixelButton>
         <PixelButton onClick={onNew} className="mr-1">

@@ -1,5 +1,5 @@
 /**
- * Proxy ke backend Maze AI (pixel-maze-backend). URL dan API key backend hanya ada di
+ * Proxy ke backend Maze AI dan Farm AI (pixel-maze-backend). URL dan API key backend hanya ada di
  * server (MAZE_API_URL / MAZE_API_KEY), browser cukup memanggil /api/maze/*.
  *
  * Hanya endpoint yang dipakai frontend yang diteruskan (bukan proxy terbuka), dengan
@@ -27,6 +27,9 @@ const ROUTES: Route[] = [
   { method: "GET", path: new RegExp(`^games/${ID}$`) },
   { method: "POST", path: new RegExp(`^games/${ID}/(start|start-step|stop)$`) },
   { method: "GET", path: new RegExp(`^games/${ID}/stream$`), query: ["last_event_id"], stream: true },
+  // kebun bersama: hanya ditonton. `reset` butuh X-Admin-Key dan sengaja tidak diteruskan.
+  { method: "GET", path: /^farms\/main$/ },
+  { method: "GET", path: /^farms\/main\/stream$/, stream: true },
   { method: "POST", path: /^visits$/ },
   { method: "GET", path: /^health$/, open: true },
 ];

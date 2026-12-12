@@ -3,7 +3,7 @@
  * baris karakter, tanaman dan dekorasi prosedural. Hanya dipakai di browser (canvas).
  */
 import { dither, h2, rng, vn } from "@/lib/farm/noise";
-import type { Edges } from "@/lib/farm/sim";
+import type { Edges } from "@/lib/farm/layout";
 
 // Canvas tidak bisa memakai token Tailwind, jadi palet kebun didefinisikan di sini.
 export const P = {

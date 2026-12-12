@@ -1,6 +1,6 @@
 /**
  * Menggambar Farm AI ke canvas: dunia 384×240 (24×15 tile 16 px) dengan siang-malam,
- * dan strip kecil untuk banner. Peta di kepala AI tampil sebagai array angka (lihat farm-grid).
+ * dan strip kecil untuk banner. Yang dibaca AI tampil sebagai teks dan angka (lihat farm-grid).
  */
 import {
   RGB,
@@ -29,26 +29,21 @@ import {
   penAt,
   tileAt,
   type Dir,
-  type FarmSim,
-  type Job,
-  type Task,
   type Tile,
-} from "@/lib/farm/sim";
+} from "@/lib/farm/layout";
+import type { Tool } from "@/lib/farm/api";
+import type { FarmStore, Job } from "@/lib/farm/store";
 
 export const WORLD_W = COLS * 16;
 export const WORLD_H = ROWS * 16;
 export const STRIP_W = 112;
 export const STRIP_H = 48;
 
-const ICON: Record<Task, "drop" | "sprout" | "star" | "sack" | "crate"> = {
+const ICON: Record<Job, "drop" | "sprout" | "star" | "sack"> = {
   water: "drop",
   sow: "sprout",
   harvest: "star",
   feed: "sack",
-  fish: "sack",
-  refill: "drop",
-  deposit: "crate",
-  sleep: "crate",
 };
 
 /* ── latar statis per seed ─────────────────────────────────────────────── */
@@ -75,7 +70,7 @@ function grassK(seed: number, x: number, y: number, pen: "chicken" | "cow" | nul
   return t < 0.27 ? "g" : t < 0.4 ? "v" : t < 0.75 ? "G" : "h";
 }
 
-function makeTree(treeSeed: number, seed: number) {
+export function makeTree(treeSeed: number, seed: number) {
   const r = rng(treeSeed);
   const W = 26;
   const H = 31;
@@ -402,7 +397,7 @@ function drawFish(c: CanvasRenderingContext2D, x: number, y: number, flip: boole
 }
 
 /** Efek di sel target selama robot bekerja (p = 0..1). */
-function drawFx(c: CanvasRenderingContext2D, A: FarmArt, task: Task, tx: number, ty: number, rx: number, ry: number, p: number) {
+function drawFx(c: CanvasRenderingContext2D, A: FarmArt, task: Tool, tx: number, ty: number, rx: number, ry: number, p: number) {
   if (task === "water")
     for (let i = 0; i < 4; i++) {
       const q = (p * 2 + i * 0.25) % 1;
@@ -416,13 +411,13 @@ function drawFx(c: CanvasRenderingContext2D, A: FarmArt, task: Task, tx: number,
       px(c, "k", tx + 4 + i * 3, ty + 2 + Math.floor(q * 9), 2, 2);
       px(c, "e", tx + 4 + i * 3, ty + 2 + Math.floor(q * 9), 1, 1);
     }
-  else if (task === "feed" || task === "fish")
+  else if (task === "feed")
     for (let i = 0; i < 4; i++) {
       const q = (p * 2 + i * 0.25) % 1;
       px(c, "y", tx + 3 + i * 3, ty + Math.floor(q * 10), 1, 1);
     }
   else if (task === "harvest") c.drawImage(A.S.star, tx + 4, ty - 2 - Math.floor(p * 8));
-  else if (task === "refill") c.drawImage(A.S.drop, rx + 4, ry - 10 - Math.floor(p * 5));
+  else if (task === "refill_water") c.drawImage(A.S.drop, rx + 4, ry - 10 - Math.floor(p * 5));
   else if (task === "deposit") c.drawImage(A.S.crate, rx + 4, ry - 10 - Math.floor(p * 5));
 }
 
@@ -585,7 +580,7 @@ function drawInterior(A: FarmArt, clock: number, night: boolean) {
   return view.c;
 }
 
-function drawLight(c: CanvasRenderingContext2D, sim: FarmSim, clock: number, rx: number, ry: number) {
+function drawLight(c: CanvasRenderingContext2D, sim: FarmStore, clock: number, rx: number, ry: number) {
   const L = lightAt(sim.tod());
   const lit = L.dark > 0.15;
   // asap cerobong
@@ -647,7 +642,7 @@ function drawLight(c: CanvasRenderingContext2D, sim: FarmSim, clock: number, rx:
         }
       }
       // ternak tidur: "z" kecil
-      for (const a of sim.animals) {
+      for (const a of sim.critters) {
         if (a.kind === "fish") continue;
         const p = (clock / 900 + a.x * 0.7) % 3;
         if (p < 2) {
@@ -673,31 +668,43 @@ function drawLight(c: CanvasRenderingContext2D, sim: FarmSim, clock: number, rx:
     }
 }
 
+/** Gelembung "…" di atas robot selama model memilih tugas berikutnya. */
+function drawThinking(c: CanvasRenderingContext2D, x: number, y: number, clock: number) {
+  const X = x + 8;
+  const Y = y - 12;
+  px(c, "k", X, Y, 16, 10);
+  px(c, "c", X + 1, Y + 1, 14, 8);
+  px(c, "k", X + 1, Y + 10, 3, 1);
+  px(c, "c", X + 1, Y + 9, 2, 1);
+  const on = Math.floor(clock / 110) % 4;
+  for (let i = 0; i < 3; i++) px(c, i < on ? "k" : "e", X + 3 + i * 4, Y + 4, 2, 2);
+}
+
 /* ── dunia ─────────────────────────────────────────────────────────────── */
 
-export function drawWorld(c: CanvasRenderingContext2D, sim: FarmSim, clock: number) {
+export function drawWorld(c: CanvasRenderingContext2D, sim: FarmStore, clock: number) {
   const A = getArt();
   const { bg, fg, water } = background(sim.seed, A);
   const R = sim.robot;
-  const T = sim.T;
+  const T = sim.now;
   c.imageSmoothingEnabled = false;
   c.drawImage(bg, 0, 0);
   waterFx(c, water, clock);
   for (const cr of sim.crops) c.drawImage(soilTile(cr.wet, cr.e), cr.x * 16, cr.y * 16);
   for (const f of sim.feeders) if (tileAt(f.x, f.y) === "trough") drawTrough(c, f.x * 16, f.y * 16, f.full);
 
-  const lerp = (a: FarmSim["animals"][number]): [number, number, boolean] => {
+  const lerp = (a: FarmStore["critters"][number]): [number, number, boolean] => {
     const k = Math.min(1, (T - a.t0) / a.dur);
     return [(a.fx + (a.x - a.fx) * k) * 16, (a.fy + (a.y - a.fy) * k) * 16, k < 1];
   };
-  for (const a of sim.animals) {
+  for (const a of sim.critters) {
     if (a.kind !== "fish") continue;
     const [x, y] = lerp(a);
     drawFish(c, x, y + Math.round(Math.sin(clock / 300 + a.next)), a.flip);
   }
   // diurutkan menurut y supaya yang di depan menutupi yang di belakang
   const ents: { y: number; draw: () => void }[] = [];
-  for (const a of sim.animals) {
+  for (const a of sim.critters) {
     if (a.kind === "fish") continue;
     const [x, y, moving] = lerp(a);
     const kind = a.kind;
@@ -726,7 +733,7 @@ export function drawWorld(c: CanvasRenderingContext2D, sim: FarmSim, clock: numb
     const type = cr.type;
     if (type) ents.push({ y: cr.y * 16 - 0.5, draw: () => drawCrop(c, A, cropKey(type, cr.stage), cr.x * 16, cr.y * 16, clock) });
   }
-  if (!R.inside) ents.push({ y: ry, draw: () => drawRobot(c, A, rx, ry, R.dir, moving, T, clock) });
+  if (sim.ready && !R.inside) ents.push({ y: ry, draw: () => drawRobot(c, A, rx, ry, R.dir, moving, T, clock) });
   ents.sort((a, b) => a.y - b.y).forEach((e) => e.draw());
   c.drawImage(fg, 0, 0);
   drawLight(c, sim, clock, rx, ry);
@@ -752,7 +759,9 @@ export function drawWorld(c: CanvasRenderingContext2D, sim: FarmSim, clock: numb
     for (const [a, b] of [[X, Y], [X + s - 4, Y], [X, Y + s - 4], [X + s - 4, Y + s - 4]]) px(c, "k", a, b, 4, 4);
     for (const [a, b] of [[X, Y], [X + s - 3, Y], [X, Y + s - 3], [X + s - 3, Y + s - 3]]) px(c, "y", a, b, 3, 3);
   }
-  if (R.mode === "act" && g && R.act) drawFx(c, A, g.task, g.x * 16, g.y * 16, rx, ry, Math.min(1, (T - R.act.t0) / R.act.dur));
+  if (g && R.act && R.act.t0 !== null)
+    drawFx(c, A, R.act.tool, g.x * 16, g.y * 16, rx, ry, Math.min(1, (T - R.act.t0) / R.act.dur));
+  if (sim.ready && R.mode === "think" && !R.inside && !moving && !R.act) drawThinking(c, Math.round(rx), Math.round(ry), clock);
 
   // robot tidur: jendela ke dalam rumah, dengan jejak titik dari pintu
   if (R.inside) {

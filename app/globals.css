@@ -4,7 +4,11 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* ── Palet kit: 16 warna + satu warna panel UI ─────────────────────────── */
+/*
+ * Dua palet, satu halaman: kit Maze (malam) dan kit Farm (siang). Komponen memakai token
+ * semantik (bg-background, text-foreground, bg-card, border-border, bg-primary, …); isinya
+ * berganti sendiri di dalam elemen ber-class `day`.
+ */
 @theme {
   --color-*: initial;
   --color-black: #000;
@@ -28,6 +32,22 @@
   --color-coral: #ff5a5f;
   --color-sky: #4cc9f0;
 
+  /* kit Farm (siang). Nama = benda di kebun: bark outline, straw caping, ice langit, paper kartu */
+  --color-bark: #2b1f1d;
+  --color-umber: #5a4838;
+  --color-clay: #8b5a3a;
+  --color-straw: #f5cf4a;
+  --color-ember: #f08a3c;
+  --color-tomato: #c8433a;
+  --color-grass: #6cae47;
+  --color-pond: #2d6ea6;
+  --color-azure: #8fd0f2;
+  --color-ice: #c7ecff;
+  --color-milk: #fff4d6;
+  --color-paper: #fbf6ea;
+  --color-parchment: #f4ecd8;
+  --color-tan: #e2d5b8;
+
   /* bayangan keras ala pixel (tanpa blur) */
   --shadow-px-sm: 3px 3px 0 0 #07080b;
   --shadow-px: 4px 4px 0 0 #07080b;
@@ -38,25 +58,29 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   --animate-blink: blink 1.05s steps(1, end) infinite;
-  --animate-marquee: marquee 48s linear infinite;
   --animate-drop: drop 0.56s steps(4, end) both;
   --animate-rise: rise 0.8s var(--ease-out-expo) both;
   --animate-crt-on: crt 0.42s var(--ease-out-expo) both;
   --animate-crt-off: crt-off 0.2s ease-in both;
   --animate-log-in: log-in 0.18s steps(3, end) both;
   --animate-pulse-px: pulse-px 1.2s steps(2, end) infinite;
-  --animate-chevron: chevron-fall 1.6s steps(5, end) infinite;
   --animate-scan: scan 1.2s steps(12, end) infinite;
   --animate-wall-hit: wall-hit 0.32s steps(4, end) both;
+
+  /* frame sprite robot: lembarnya selalu 4 frame lebar, jadi 1 frame = -25% (lihat kit/bot.tsx) */
+  --animate-bot-2: sprite-2 1.2s steps(2, end) infinite;
+  --animate-bot-3: sprite-3 0.6s steps(3, end) infinite;
+  --animate-bot-4: sprite-4 0.6s steps(4, end) infinite;
+  --animate-bot-blink: sprite-blink 3.2s steps(1, end) infinite;
+  /* robot jatuh ke tempatnya dan memantul sekali; lompat riang; mendarat di samping judul */
+  --animate-bot-drop: bot-drop 0.62s linear both;
+  --animate-bot-hop: bot-hop 0.6s linear infinite;
+  --animate-bot-land: bot-land 0.5s linear both;
+  --animate-snooze: snooze 2.7s steps(9, end) infinite;
 
   @keyframes blink {
     50% {
       opacity: 0;
-    }
-  }
-  @keyframes marquee {
-    to {
-      transform: translate3d(-50%, 0, 0);
     }
   }
   @keyframes drop {
@@ -134,17 +158,91 @@
       transform: translateX(300%);
     }
   }
-  /* indikator scroll: chevron jatuh sambil memudar, bergerak per "piksel" */
-  @keyframes chevron-fall {
+  @keyframes sprite-2 {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes sprite-3 {
+    to {
+      transform: translateX(-75%);
+    }
+  }
+  @keyframes sprite-4 {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  /* mata petani: terbuka lama, kedip sebentar */
+  @keyframes sprite-blink {
+    94% {
+      transform: translateX(-25%);
+    }
+  }
+  /* jatuh dipercepat (gravitasi), pantulan kecil, diam. Easing diatur per segmen. */
+  @keyframes bot-drop {
     0% {
-      transform: translateY(-10px);
+      transform: translateY(-220%);
+      opacity: 0;
+      animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+    }
+    20% {
+      opacity: 1;
+    }
+    62% {
+      transform: translateY(0);
+      animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
+    }
+    80% {
+      transform: translateY(-12.5%);
+      animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+  @keyframes bot-hop {
+    0%,
+    50% {
+      transform: translateY(0);
+      animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
+    }
+    25%,
+    75% {
+      transform: translateY(-18.75%);
+      animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+    }
+  }
+  /* akhir perjalanan dari hero: jatuh pendek, menyentuh tanah di 44%, pantulan kecil */
+  @keyframes bot-land {
+    0% {
+      transform: translateY(-35%);
+      animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+    }
+    44% {
+      transform: translateY(0);
+      animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
+    }
+    70% {
+      transform: translateY(-9%);
+      animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+  /* huruf z di atas petani yang tidur */
+  @keyframes snooze {
+    0% {
+      transform: translate(0, 0);
       opacity: 0;
     }
-    35% {
+    20%,
+    70% {
       opacity: 1;
     }
     100% {
-      transform: translateY(14px);
+      transform: translate(75%, -200%);
       opacity: 0;
     }
   }
@@ -164,8 +262,11 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-line: var(--primary-line);
+  --color-primary-edge: var(--primary-edge);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-edge: var(--secondary-edge);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -184,7 +285,9 @@
   --radius-4xl: var(--radius);
 }
 
-/* Situs ini hanya punya tema gelap; token shadcn dipetakan ke palet kit. */
+/*
+ * Tema malam (bawaan, palet kit Maze). *-line = garis tepi tombol, *-edge = blok bayangannya.
+ */
 :root {
   --background: #0d0f14;
   --foreground: #d9d2c0;
@@ -194,8 +297,11 @@
   --popover-foreground: #d9d2c0;
   --primary: #ffb627;
   --primary-foreground: #07080b;
+  --primary-line: #ffb627;
+  --primary-edge: #c2553f;
   --secondary: #151923;
   --secondary-foreground: #d9d2c0;
+  --secondary-edge: #07080b;
   --muted: #1b2030;
   --muted-foreground: #a39cab;
   --accent: #1b2030;
@@ -208,13 +314,44 @@
 }
 
 @layer base {
+  /*
+   * Tema siang (palet kit Farm): krem, kertas, dan outline cokelat tebal. Dipasang di section
+   * Farm, separuh kanan hero, dan popup kebun. Di @layer base supaya utilitas warna di elemen yang sama
+   * tetap menang.
+   */
+  .day {
+    --background: var(--color-parchment);
+    --foreground: var(--color-bark);
+    --card: var(--color-paper);
+    --card-foreground: var(--color-bark);
+    --popover: var(--color-paper);
+    --popover-foreground: var(--color-bark);
+    --primary: var(--color-straw);
+    --primary-foreground: var(--color-bark);
+    --primary-line: var(--color-bark);
+    --primary-edge: var(--color-bark);
+    --secondary: var(--color-paper);
+    --secondary-foreground: var(--color-bark);
+    --secondary-edge: var(--color-bark);
+    --muted: var(--color-tan);
+    --muted-foreground: var(--color-umber);
+    --accent: var(--color-milk);
+    --accent-foreground: var(--color-bark);
+    --destructive: var(--color-tomato);
+    --border: var(--color-bark);
+    --input: var(--color-bark);
+    --ring: var(--color-pond);
+    color: var(--foreground);
+    color-scheme: light;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
   html {
     @apply bg-background font-sans;
-    scroll-padding-top: 1rem;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     @apply bg-background text-foreground;
@@ -222,9 +359,17 @@
   ::selection {
     @apply bg-amber text-ink;
   }
+  .day ::selection {
+    @apply bg-straw text-bark;
+  }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+  a,
+  button,
+  [role="button"] {
+    touch-action: manipulation;
   }
 }
 
@@ -257,6 +402,39 @@
   border-style: solid;
   border-width: 16px;
   border-image: url("/assets/bubble9.png") 8 fill / 16px stretch;
+  image-rendering: pixelated;
+}
+
+/*
+ * Ukuran piksel diorama (hero dan footer). --s = 1 piksel dunia (canvas), --u = 1 piksel robot
+ * dan judul (3× dunia), --ground = tinggi tanah. Satu sumber untuk CSS dan canvas
+ * (lib/scene/measure.ts), jadi keduanya selalu segaris.
+ */
+@utility scene-scale {
+  --s: 2px;
+  --u: calc(var(--s) * 3);
+  --ground: calc(var(--s) * 84);
+  @media (min-width: 48rem) and (min-height: 34rem) {
+    --s: 3px;
+    --ground: calc(var(--s) * 76);
+  }
+  @media (min-width: 88rem) and (min-height: 44rem) {
+    --s: 4px;
+  }
+  @media (min-width: 112rem) and (min-height: 56rem) {
+    --s: 5px;
+  }
+}
+
+/* Pita langit 4×96 px dengan dither Bayer, diulang ke samping: malam → fajar, siang → senja. */
+@utility sky-dawn {
+  background: url("/assets/dawn.png") 0 0 / calc(4 * var(--band, 3px)) calc(96 * var(--band, 3px)) repeat-x;
+  height: calc(96 * var(--band, 3px));
+  image-rendering: pixelated;
+}
+@utility sky-dusk {
+  background: url("/assets/dusk.png") 0 0 / calc(4 * var(--band, 3px)) calc(96 * var(--band, 3px)) repeat-x;
+  height: calc(96 * var(--band, 3px));
   image-rendering: pixelated;
 }
 
