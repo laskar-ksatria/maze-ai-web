@@ -10,14 +10,16 @@ import { WORLD_H, WORLD_W, drawJobIcon, drawWorld } from "@/lib/farm/draw";
 import { BAG, FEED, TANK } from "@/lib/farm/layout";
 import { getFarm, type Job } from "@/lib/farm/store";
 import { PixelButton } from "@/components/ui/pixel-button";
+import { onTrip } from "@/lib/site/journey";
 import { sourceText } from "@/components/farm/farm-log";
 
 /** Stream ditutup setelah sekian lama tidak dilihat; backend lalu menjeda kebun bila tanpa penonton. */
 const LEAVE_MS = 20_000;
 
 /**
- * Menyambung ke kebun hanya selama section #farm dekat layar dan tab-nya terlihat: setiap penonton
- * membuat backend terus memanggil model. Tidak merender apa pun.
+ * Menyambung ke kebun hanya selama section #farm dilihat dan tab-nya aktif: setiap penonton membuat
+ * backend terus memanggil model. Section ini tepat di bawah hero, jadi belum menyambung selama
+ * pengunjung masih di hero atau hanya terbawa gulir otomatis menuju Maze. Tidak merender apa pun.
  */
 export function FarmDriver() {
   useEffect(() => {
@@ -25,11 +27,12 @@ export function FarmDriver() {
     if (!el) return;
     const farm = getFarm();
     let near = false;
+    let passing = false;
     let unsub: (() => void) | null = null;
     let leaving: ReturnType<typeof setTimeout> | undefined;
     const update = () => {
       clearTimeout(leaving);
-      if (near && !document.hidden) farm.open();
+      if (near && !passing && !document.hidden) farm.open();
       else leaving = setTimeout(() => farm.close(), LEAVE_MS);
       if (near && !unsub) unsub = onTick((dt) => farm.advance(dt), { pre: true });
       else if (!near) {
@@ -42,12 +45,17 @@ export function FarmDriver() {
         near = entry.isIntersecting;
         update();
       },
-      { rootMargin: "400px" },
+      { rootMargin: "0px 0px -10% 0px" },
     );
     io.observe(el);
+    const offTrip = onTrip((phase, trip) => {
+      passing = phase === "start" && trip.project !== "farm";
+      update();
+    });
     document.addEventListener("visibilitychange", update);
     return () => {
       io.disconnect();
+      offTrip();
       document.removeEventListener("visibilitychange", update);
       clearTimeout(leaving);
       unsub?.();
@@ -61,6 +69,21 @@ export function FarmDriver() {
 const FRAME = 3;
 // jarak bebas di atas panel dan di bawah peta (termasuk bayangannya) saat "satu layar"
 const MARGIN = 40;
+
+/**
+ * Dibuka lewat /#demo: browser sudah menggulir ke section Maze sebelum peta di atasnya punya ukuran
+ * akhir, jadi tujuannya bergeser. Betulkan sekali, kecuali pengunjung sudah berinteraksi atau
+ * browser sedang memulihkan posisi gulir (reload, Back).
+ */
+function keepHashTarget() {
+  const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  if (window.location.hash !== "#demo" || nav?.type !== "navigate") return;
+  if (performance.now() > 3000 || navigator.userActivation?.hasBeenActive) return;
+  const land = () => document.getElementById("demo")?.scrollIntoView({ behavior: "instant", block: "start" });
+  land();
+  // gulir halus bawaan browser masih bisa maju satu frame setelah dihentikan
+  requestAnimationFrame(() => requestAnimationFrame(land));
+}
 
 /**
  * Peta kebun selebar layar, seperti di blueprint. Skala dipilih supaya panel kontrol di atasnya
@@ -103,6 +126,7 @@ export function FarmWorld() {
       el.style.setProperty("--map-w", `${w / dpr}px`);
     };
     fit();
+    keepHashTarget();
     // lebar kontainer, atau tinggi panel kontrol (mis. baris status membungkus) berubah
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -122,8 +146,9 @@ export function FarmWorld() {
 
   return (
     <div ref={wrap} className="w-full">
-      {/* lebar = peta + bingkai; sebelum diukur, selebar kontainer */}
-      <figure className="mx-auto flex w-[calc(var(--map-w,calc(100%_-_6px))_+_6px)] max-w-full flex-col gap-3">
+      {/* lebar = peta + bingkai. Sebelum diukur: perkiraan dari tinggi layar (13.875rem = isi di atas dan
+          di bawah peta, 1.6 = rasio dunia), supaya section di bawahnya nyaris tidak bergeser */}
+      <figure className="mx-auto flex w-[calc(var(--map-w,calc((100svh_-_13.875rem)_*_1.6))_+_6px)] max-w-full flex-col gap-3">
         <figcaption className="flex items-baseline justify-between gap-3">
           <span className="font-pixel text-sm">Real world</span>
           <span className="text-sm text-muted-foreground">

@@ -19,13 +19,12 @@ function Word({ word }: { word: string }) {
 }
 
 /**
- * Penutup: langit kebun jadi senja lalu malam lagi, dan halaman kembali ke dunia di hero.
+ * Penutup: malam dari section Maze berlanjut, dan halaman kembali ke dunia di hero.
  * Petani sudah tidur, robot labirin masih bekerja.
  */
 export function SiteFooter() {
   return (
-    <footer id="credit" className="bg-night [--band:2px] sm:[--band:3px]">
-      <div aria-hidden className="sky-dusk" />
+    <footer id="credit" className="bg-night">
       <div className="scene-scale relative isolate overflow-hidden [--ground:calc(var(--s)*44)]">
         <div aria-hidden data-ground className="absolute inset-x-0 bottom-0 -z-20 h-(--ground) border-t-4 border-wall bg-panel" />
         <NightScene />

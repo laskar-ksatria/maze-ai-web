@@ -50,9 +50,9 @@ export function useDemoActions() {
     if (isBusyStatus(game.status)) return;
     if (reveal) {
       // dari bar bawah: bawa demo ke layar dulu supaya prosesnya terlihat
-      const demo = document.getElementById("demo");
-      if (demo && demo.getBoundingClientRect().top > window.innerHeight * 0.4) {
-        demo.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      const title = document.getElementById("demo-title");
+      if (title && title.getBoundingClientRect().top > window.innerHeight * 0.5) {
+        document.getElementById("demo")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
       }
     }
     if (game.status === "idle") {
@@ -308,14 +308,14 @@ export function DemoControls() {
 }
 
 /**
- * Bar bawah khusus mobile: aksi utama di jangkauan jempol. Muncul di section Maze (tema malam)
- * dan berganti ke tombol kebun di section Farm (tema siang). Hero punya tombolnya sendiri.
+ * Bar bawah khusus mobile: aksi utama di jangkauan jempol. Tombol kebun di section Farm (tema
+ * siang), berganti ke tombol labirin di section Maze (tema malam). Hero punya tombolnya sendiri.
  */
 export function DemoBar() {
   const section = useSection();
   const shown = section === "maze" || section === "farm";
   // isi terakhir dipertahankan selama bar meluncur keluar
-  const [last, setLast] = useState<"maze" | "farm">("maze");
+  const [last, setLast] = useState<"maze" | "farm">("farm");
   if (shown && section !== last) setLast(section);
   return (
     <div

@@ -15,7 +15,7 @@ const STARS: [number, number, boolean][] = [
 ];
 
 /**
- * Pembuka section Farm AI. Langitnya mulai dari warna malam section Maze, lalu lewat fajar ke
+ * Pembuka section Farm AI. Langitnya mulai dari warna malam di dasar hero, lalu lewat fajar ke
  * siang (pita dither dari dua palet kit). Matahari naik dan ladang tumbuh mengikuti gulir.
  */
 export function FarmBanner() {

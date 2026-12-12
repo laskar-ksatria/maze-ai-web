@@ -101,8 +101,8 @@ const topOf = (id: string) => document.getElementById(id)?.getBoundingClientRect
 function sectionNow(): Section {
   const vh = window.innerHeight;
   if (topOf("credit") < vh * 0.6) return "footer";
+  if (topOf("demo") < vh * 0.5) return "maze";
   if (topOf("farm") < vh * 0.5) return "farm";
-  if (topOf("demo") < vh * 0.6) return "maze";
   return "hero";
 }
 

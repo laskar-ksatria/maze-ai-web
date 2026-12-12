@@ -4,15 +4,21 @@ import { ProjectTitle } from "@/components/site/project-title";
 
 /**
  * Section Maze AI, sisi malam. Judul, kontrol, dan kedua layar dirancang muat dalam satu layar
- * laptop, jadi klik robot di hero langsung mendarat di demo yang siap dipakai.
+ * laptop, jadi klik robot di hero langsung mendarat di demo yang siap dipakai. Dibuka dengan pita
+ * senja sebagai sambungan dari siang di section Farm; scroll-mt negatif melewati pita itu.
  */
 export function DemoSection() {
   return (
-    <section id="demo" aria-labelledby="demo-title" className="relative isolate bg-night outline-none">
-      {/* kertas blueprint samar, sambungan dari labirin bawah tanah di hero */}
+    <section
+      id="demo"
+      aria-labelledby="demo-title"
+      className="relative isolate scroll-mt-[calc(-96*var(--band))] bg-night outline-none [--band:3px] lg:[--band:4px]"
+    >
+      <div aria-hidden className="sky-dusk" />
+      {/* kertas blueprint samar, seperti labirin bawah tanah di hero */}
       <div
         aria-hidden
-        className="bg-grid absolute inset-x-0 top-0 -z-10 h-[36rem] [mask-image:linear-gradient(to_bottom,transparent,black_25%,transparent)]"
+        className="bg-grid absolute inset-x-0 top-[calc(96*var(--band))] -z-10 h-[36rem] [mask-image:linear-gradient(to_bottom,transparent,black_25%,transparent)]"
       />
       <div className="mx-auto flex w-full max-w-site flex-col gap-6 px-4 pt-10 pb-16 sm:gap-7 sm:px-6 sm:pt-16 lg:px-8 lg:pt-18 lg:pb-24">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-12">

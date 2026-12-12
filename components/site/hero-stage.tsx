@@ -121,7 +121,7 @@ export function HeroStage({ title, night, day }: { title: string; night: ReactNo
         delete el.dataset.gone;
         clip();
       }
-      // -2px: hero yang tepat di atas layar (setelah pindah ke section Maze) dihitung tidak terlihat
+      // -2px: hero yang tepat di atas layar (setelah pindah ke section lain) dihitung tidak terlihat
     }, { rootMargin: "-2px" });
 
     // dunia digambar ulang setelah ukuran jendela diam, bukan di setiap langkah geseran

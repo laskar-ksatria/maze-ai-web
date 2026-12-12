@@ -12,7 +12,7 @@ export default function Home() {
   return (
     <>
       <a
-        href="#demo"
+        href="#farm"
         className="sr-only z-50 bg-amber px-4 py-3 font-pixel text-ink focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to the demos
@@ -20,8 +20,8 @@ export default function Home() {
       <SiteNav />
       <main id="main">
         <Hero />
-        <DemoSection />
         <FarmSection />
+        <DemoSection />
       </main>
       <SiteFooter />
       <DemoBar />
