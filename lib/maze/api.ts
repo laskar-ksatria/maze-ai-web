@@ -20,6 +20,12 @@ export type GameStatus = "ready" | "queued" | "running" | "ended" | "expired";
 export type Difficulty = "normal" | "hard";
 export const DIFFICULTIES: readonly Difficulty[] = ["normal", "hard"];
 export const isDifficulty = (v: unknown): v is Difficulty => v === "normal" || v === "hard";
+/**
+ * corridor = satu panggilan model menyusuri lorong sampai persimpangan (`/start`);
+ * cell = model memutuskan setiap sel (`/start-step`, uji coba di backend).
+ */
+export type Walk = "corridor" | "cell";
+export const isWalk = (v: unknown): v is Walk => v === "corridor" || v === "cell";
 export type EndReason = "exit" | "stopped" | "limit" | "error" | "expired" | "interrupted";
 
 export type Stats = {
@@ -35,8 +41,10 @@ export type Snapshot = {
   game_id: string;
   status: GameStatus;
   level: string;
-  /** opsional: backend lama belum mengirim field difficulty/junctions/dead_ends */
+  /** opsional: backend lama belum mengirim field difficulty/junctions/dead_ends/walk */
   difficulty?: Difficulty;
+  /** "corridor" juga untuk game yang belum di-start */
+  walk?: Walk;
   width: number;
   height: number;
   start: Point;
@@ -61,6 +69,7 @@ export type GameSummary = {
   reason: EndReason | null;
   level: string;
   difficulty?: Difficulty;
+  walk?: Walk;
   shortest_path: number;
   junctions?: number;
   stats: Stats;
@@ -79,7 +88,7 @@ export type Health = {
 /** Data tiap event SSE (selain `snapshot`). */
 export type GameEvents = {
   queued: { position: number };
-  start: { round: number };
+  start: { round: number; walk?: Walk };
   round: { round: number; reason: "steps" | "no_tool_call" | "guard" };
   thinking: { call: number };
   thought: { call: number; text: string };
@@ -254,7 +263,9 @@ export async function createGame(difficulty: Difficulty | null, signal?: AbortSi
   return s;
 }
 
-export const startGame = (id: string) => api<{ status: "queued" }>(`${gamePath(id)}/start`, { method: "POST" });
+/** Mulai game. walk "cell" memakai /start-step: satu panggilan model per sel. */
+export const startGame = (id: string, walk: Walk = "corridor") =>
+  api<{ status: "queued"; walk?: Walk }>(`${gamePath(id)}/${walk === "cell" ? "start-step" : "start"}`, { method: "POST" });
 export const stopGame = (id: string) => api<{ status: "stopping" }>(`${gamePath(id)}/stop`, { method: "POST" });
 export const listGames = (limit = 20) => api<{ games: GameSummary[] }>(`/games?limit=${limit}`);
 export const recordVisit = () =>

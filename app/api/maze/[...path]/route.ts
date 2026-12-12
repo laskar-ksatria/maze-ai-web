@@ -25,7 +25,7 @@ const ROUTES: Route[] = [
   { method: "POST", path: /^games$/ },
   { method: "GET", path: /^games$/, query: ["limit"] },
   { method: "GET", path: new RegExp(`^games/${ID}$`) },
-  { method: "POST", path: new RegExp(`^games/${ID}/(start|stop)$`) },
+  { method: "POST", path: new RegExp(`^games/${ID}/(start|start-step|stop)$`) },
   { method: "GET", path: new RegExp(`^games/${ID}/stream$`), query: ["last_event_id"], stream: true },
   { method: "POST", path: /^visits$/ },
   { method: "GET", path: /^health$/, open: true },

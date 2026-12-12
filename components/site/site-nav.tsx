@@ -18,9 +18,17 @@ export function SiteNav() {
             demo v1.0
           </span>
         </a>
-        <PixelButton href="#demo" className="mr-1 hidden md:inline-flex">
-          Watch the demo
-        </PixelButton>
+        <div className="hidden items-center gap-6 md:flex">
+          <a
+            href="#farm"
+            className="flex min-h-11 items-center font-pixel text-sm text-sand transition-colors hover:text-lime focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber active:text-butter"
+          >
+            Farm AI
+          </a>
+          <PixelButton href="#demo" className="mr-1">
+            Watch the demo
+          </PixelButton>
+        </div>
       </div>
     </nav>
   );

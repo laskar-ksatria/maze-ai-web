@@ -1,6 +1,7 @@
 import { SiteNav } from "@/components/site/site-nav";
 import { Hero } from "@/components/site/hero";
 import { DemoSection } from "@/components/site/demo-section";
+import { FarmSection } from "@/components/site/farm-section";
 import { SiteFooter } from "@/components/site/site-footer";
 import { DemoBar } from "@/components/demo/demo-controls";
 import { MotionDirector } from "@/components/site/motion-director";
@@ -20,6 +21,7 @@ export default function Home() {
       <main id="main">
         <Hero />
         <DemoSection />
+        <FarmSection />
       </main>
       <SiteFooter />
       <DemoBar />

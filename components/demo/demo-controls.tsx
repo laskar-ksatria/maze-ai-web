@@ -6,8 +6,17 @@ import { PixelButton } from "@/components/ui/pixel-button";
 import { PixelIcon } from "@/components/kit/pixel-icon";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LogViewer } from "@/components/demo/demo-log";
-import { useGameResult, useGameSnapshot, useGameStatus, useReducedMotion } from "@/lib/hooks";
-import { getGame, isBusyStatus, type Difficulty, type Result, type Status } from "@/lib/maze/game";
+import { FarmButtons } from "@/components/farm/farm-controls";
+import { useFarmActive, useGameResult, useGameSnapshot, useGameStatus, useReducedMotion } from "@/lib/hooks";
+import {
+  getGame,
+  isBusyStatus,
+  isPlayingStatus,
+  type Difficulty,
+  type Result,
+  type Status,
+  type Walk,
+} from "@/lib/maze/game";
 
 /** Tombol utama berganti peran mengikuti alur: generate → (fetch) → play → (selesai) labirin baru. */
 const PRIMARY: Record<Status, { label: string; aria: string; icon: "dice" | "play" | "busy" }> = {
@@ -178,56 +187,101 @@ const DIFFICULTY: Record<Difficulty, { label: string; hint: string }> = {
   hard: { label: "Hard", hint: "more forks and dead ends" },
 };
 
+const WALK: Record<Walk, { label: string; hint: string }> = {
+  corridor: { label: "Corridor", hint: "one model call per corridor" },
+  cell: { label: "Per cell", hint: "one model call per cell · beta" },
+};
+
+const OPTION_ITEM =
+  "h-11 min-w-11 border-2 border-wall bg-panel px-3 font-pixel text-xs text-sand hover:border-amber hover:bg-panel hover:text-amber focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber active:scale-95 data-[state=on]:border-amber data-[state=on]:bg-amber data-[state=on]:text-ink";
+
+/** Satu pilihan berlabel. Mobile: label dan toggle ikut grid induk supaya toggle sejajar. */
+function Option<T extends string>({
+  id,
+  label,
+  value,
+  items,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: T | "";
+  items: Record<T, { label: string }>;
+  disabled: boolean;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="contents sm:flex sm:items-center sm:gap-3">
+      <span id={id} className="font-pixel text-sm text-sand">
+        {label}
+      </span>
+      <ToggleGroup
+        type="single"
+        value={value}
+        onValueChange={(v) => v && onChange(v as T)}
+        aria-labelledby={id}
+        disabled={disabled}
+        spacing={1}
+      >
+        {(Object.keys(items) as T[]).map((k) => (
+          <ToggleGroupItem key={k} value={k} className={OPTION_ITEM}>
+            {items[k].label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
+  );
+}
+
 /**
- * Pilihan difficulty + bentuk map sekarang. Toggle menampilkan pilihan pengunjung, atau
- * difficulty map yang diberikan server bila pengunjung belum memilih. Terkunci selama
- * map dimuat atau dimainkan.
+ * Pilihan sebelum main: difficulty (dipakai saat map dibuat) dan mode jalan (dipakai saat Play).
+ * Difficulty menampilkan pilihan pengunjung, atau difficulty map dari server bila pengunjung
+ * belum memilih. Selama game berjalan, mode menampilkan mode game itu. Keduanya terkunci
+ * selama map dimuat atau dimainkan.
  */
-function DifficultyBar() {
+function RunOptions() {
   const snap = useGameSnapshot();
   const reduce = useReducedMotion();
   const busy = isBusyStatus(snap.status);
-  const value = snap.choice ?? (snap.hasMap ? snap.difficulty : null) ?? "";
+  const difficulty = snap.choice ?? (snap.hasMap ? snap.difficulty : null) ?? "";
+  const walk = (isPlayingStatus(snap.status) && snap.walk) || snap.walkChoice;
   const shape =
     snap.hasMap && snap.junctions !== null
       ? `${snap.junctions} junctions${snap.deadEnds !== null ? ` · ${snap.deadEnds} dead ends` : ""}`
       : null;
 
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-      <div className="flex items-center gap-3">
-        <span id="difficulty-label" className="font-pixel text-sm text-sand">
-          Difficulty
-        </span>
-        <ToggleGroup
-          type="single"
-          value={value}
-          onValueChange={(v) => v && getGame().setDifficulty(v as Difficulty, !reduce)}
-          aria-labelledby="difficulty-label"
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-8">
+      <div className="grid grid-cols-[auto_auto] items-center justify-start gap-x-3 gap-y-2 sm:flex sm:gap-x-6">
+        <Option
+          id="difficulty-label"
+          label="Difficulty"
+          value={difficulty}
+          items={DIFFICULTY}
           disabled={busy}
-          spacing={1}
-        >
-          {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
-            <ToggleGroupItem
-              key={d}
-              value={d}
-              className="h-11 min-w-11 border-2 border-wall bg-panel px-3 font-pixel text-xs text-sand hover:border-amber hover:bg-panel hover:text-amber focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber active:scale-95 data-[state=on]:border-amber data-[state=on]:bg-amber data-[state=on]:text-ink"
-            >
-              {DIFFICULTY[d].label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          onChange={(d) => getGame().setDifficulty(d, !reduce)}
+        />
+        <Option
+          id="walk-label"
+          label="Mode"
+          value={walk}
+          items={WALK}
+          disabled={busy}
+          onChange={(w) => getGame().setWalk(w)}
+        />
       </div>
-      <p className="text-sm text-muted-foreground tabular-nums">
-        {shape ?? (value ? DIFFICULTY[value].hint : "the server picks until you choose")}
-      </p>
+      <div className="text-sm text-muted-foreground tabular-nums lg:text-right">
+        <p>{shape ?? (difficulty ? DIFFICULTY[difficulty].hint : "the server picks until you choose")}</p>
+        <p>{WALK[walk].hint}</p>
+      </div>
     </div>
   );
 }
 
 /**
  * Atas demo. Baris 1: status di kiri; kanan = tombol Logs (+ Reset/Stop & aksi utama di desktop;
- * di mobile keduanya di bar bawah). Baris 2: difficulty.
+ * di mobile keduanya di bar bawah). Baris 2: difficulty dan mode.
  */
 export function DemoControls() {
   return (
@@ -241,16 +295,20 @@ export function DemoControls() {
           <PlayResetButtons className="hidden md:flex" />
         </div>
       </div>
-      <DifficultyBar />
+      <RunOptions />
     </div>
   );
 }
 
-/** Bar bawah khusus mobile: aksi utama & reset di jangkauan jempol. */
+/**
+ * Bar bawah khusus mobile: aksi utama di jangkauan jempol. Berisi tombol maze, lalu
+ * berganti ke tombol kebun begitu section Farm AI melewati tengah layar.
+ */
 export function DemoBar() {
+  const farm = useFarmActive();
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-wall bg-night/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
-      <PlayResetButtons reveal />
+      {farm ? <FarmButtons /> : <PlayResetButtons reveal />}
     </div>
   );
 }

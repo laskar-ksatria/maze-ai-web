@@ -184,7 +184,8 @@ function ResultCard({ result, onNew, onHide }: { result: Result; onNew: () => vo
  */
 function PlayPrompt() {
   const { status, primary } = useDemoActions();
-  const { difficulty } = useGameSnapshot();
+  const { difficulty, walkChoice } = useGameSnapshot();
+  const chip = [difficulty && `${difficulty} maze`, walkChoice === "cell" && "per cell"].filter(Boolean).join(" · ");
   const show = status === "idle";
 
   return (
@@ -192,7 +193,7 @@ function PlayPrompt() {
       type="button"
       onClick={() => primary()}
       inert={!show}
-      aria-label={`Play: let the AI find its way out of this ${difficulty ? `${difficulty} ` : ""}maze`}
+      aria-label={`Play: let the AI find its way out of this ${difficulty ? `${difficulty} ` : ""}maze${walkChoice === "cell" ? ", one cell per model call" : ""}`}
       className={cn(
         "group/play absolute inset-0 flex cursor-pointer flex-col items-center justify-center gap-2 p-4 outline-none ring-amber/70 ring-inset transition-opacity duration-300 ease-out hover:ring-2 focus-visible:ring-2 motion-reduce:transition-none",
         show ? "opacity-100" : "pointer-events-none opacity-0",
@@ -205,8 +206,8 @@ function PlayPrompt() {
           <span className="hidden pointer-coarse:inline">Tap</span> to play
         </span>
       </span>
-      {difficulty && (
-        <span className="bg-ink/80 px-2 py-0.5 font-pixel text-xs text-sand">{difficulty} maze</span>
+      {chip && (
+        <span className="bg-ink/80 px-2 py-0.5 font-pixel text-xs text-sand">{chip}</span>
       )}
     </button>
   );

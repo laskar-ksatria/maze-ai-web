@@ -41,6 +41,9 @@ export function Hero() {
             <PixelButton href="#demo" size="lg" className="mr-1">
               Watch the demo
             </PixelButton>
+            <PixelButton href="#farm" tone="dark" size="lg" className="mr-1">
+              Meet Farm AI
+            </PixelButton>
           </div>
           <p className="hidden text-sm text-muted-foreground md:pointer-fine:block">
             <span className="text-amber">›</span> Move your cursor here and the robot maps the background.
