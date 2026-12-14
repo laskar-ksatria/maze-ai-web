@@ -11,8 +11,8 @@ export type AnalyticsEvent = {
   /** section dilihat ≥1,5 detik, sekali per kunjungan (satu URL, jadi tidak ada page view per proyek) */
   project_view: { project: Project };
   maze_generate: { difficulty: string };
-  maze_play: { difficulty: string; mode: string };
-  maze_result: { result: string; steps: number; difficulty: string; mode: string };
+  maze_play: { difficulty: string };
+  maze_result: { result: string; steps: number; difficulty: string };
   panel_open: { panel: "maze_logs" | "farm_ai_view" | "farm_logs" };
 };
 

@@ -29,7 +29,6 @@ import {
   isApiError,
   isDifficulty,
   isSnapshot,
-  isWalk,
   listGames,
   startGame,
   stopGame,
@@ -42,12 +41,11 @@ import {
   type GameEvents,
   type Snapshot,
   type Stats,
-  type Walk,
 } from "@/lib/maze/api";
 import { hashSeed, replayCarve, type CarveOp, type P } from "@/lib/maze/carve";
 
 export type { P } from "@/lib/maze/carve";
-export type { Dir, Difficulty, Walk } from "@/lib/maze/api";
+export type { Dir, Difficulty } from "@/lib/maze/api";
 
 export const DEFAULT_W = 21;
 export const DEFAULT_H = 15;
@@ -63,7 +61,6 @@ const STOP_FALLBACK_MS = 8_000;
 const READY_TTL_MS = 120_000;
 const ACTIVE_KEY = "maze_active_game";
 const DIFFICULTY_KEY = "maze_difficulty";
-const WALK_KEY = "maze_walk";
 const MAX_LINES = 400;
 
 export const DIRS: Record<Dir, P> = { down: [0, 1], left: [-1, 0], right: [1, 0], up: [0, -1] };
@@ -108,10 +105,6 @@ export type GameSnapshot = {
   difficulty: Difficulty | null;
   junctions: number | null;
   deadEnds: number | null;
-  /** mode jalan pilihan pengunjung, dipakai saat Play */
-  walkChoice: Walk;
-  /** mode jalan game yang sudah di-start (null bila belum di-start) */
-  walk: Walk | null;
   link: Link;
   server: Server;
 };
@@ -145,7 +138,6 @@ const GEN_DUR = { dig: 18, back: 8, cut: 110, place: 320, drop: 420 } as const;
 const BUSY: ReadonlySet<Status> = new Set(["loading", "generating", "starting", "running", "stopping"]);
 const PLAYING: ReadonlySet<Status> = new Set(["starting", "running", "stopping"]);
 export const isBusyStatus = (s: Status) => BUSY.has(s);
-export const isPlayingStatus = (s: Status) => PLAYING.has(s);
 
 const ROUND_WHY: Record<GameEvents["round"]["reason"], string> = {
   steps: "16 turns used, fresh start",
@@ -205,9 +197,6 @@ export class MazeGame {
   deadEnds: number | null = null;
   /** difficulty pilihan pengunjung (disimpan di localStorage); null = default server */
   choice: Difficulty | null = null;
-  /** mode jalan pilihan pengunjung (disimpan di localStorage) */
-  walkChoice: Walk = "corridor";
-  walk: Walk | null = null;
   gen: GenState | null = null;
 
   /* run */
@@ -300,8 +289,6 @@ export class MazeGame {
       difficulty: this.difficulty,
       junctions: this.junctions,
       deadEnds: this.deadEnds,
-      walkChoice: this.walkChoice,
-      walk: this.walk,
       link: this.link,
       server: this.server,
     };
@@ -429,13 +416,10 @@ export class MazeGame {
       if (!this.es) this.openStream(id, this.hasSnapshot ? this.lastId : undefined);
       await this.untilConnected();
       if (this.id !== id || this.status !== "starting") return;
-      const walk = this.walkChoice;
-      this.log("cmd", `POST /api/games/${short(id)}/${walk === "cell" ? "start-step" : "start"}`);
-      await startGame(id, walk);
+      this.log("cmd", `POST /api/games/${short(id)}/start`);
+      await startGame(id);
       if (this.id !== id) return;
-      this.walk ??= walk; // event `start` bisa datang lebih dulu dan sudah mengisinya
       this.log("out", "202 Accepted · queued for the model");
-      if (walk === "cell") this.log("sys", "step by step · the model picks every single cell");
       writeKey(ACTIVE_KEY, id);
       this.startedAt = performance.now();
       if (this.status === "starting") this.status = "running";
@@ -448,11 +432,7 @@ export class MazeGame {
         if (isApiError(err, "stream")) this.dropStream();
         if (isApiError(err, "llm_unavailable")) this.server = "llm_down";
         this.status = "idle";
-        // backend lama belum punya /start-step
-        const message =
-          this.walkChoice === "cell" && isApiError(err, "not_found")
-            ? "Step-by-step mode isn't available on this server yet."
-            : describeError(err);
+        const message = describeError(err);
         this.log("err", `start failed · ${message}`);
         toast.error(message);
       }
@@ -525,25 +505,12 @@ export class MazeGame {
     else this.sync();
   }
 
-  /**
-   * Pilih mode jalan untuk Play berikutnya. Tidak perlu map baru: mode baru dipakai
-   * saat game di-start (`/start` atau `/start-step`).
-   */
-  setWalk(w: Walk) {
-    if (BUSY.has(this.status) || !isWalk(w)) return;
-    this.walkChoice = w;
-    writeKey(WALK_KEY, w);
-    this.sync();
-  }
-
   /** Sekali per halaman: pilihan tersimpan, dan lanjutkan game yang masih berjalan sebelum reload. */
   restore() {
     if (this.restored) return;
     this.restored = true;
     const saved = readKey(DIFFICULTY_KEY);
     if (isDifficulty(saved)) this.choice = saved;
-    const walk = readKey(WALK_KEY);
-    if (isWalk(walk)) this.walkChoice = walk;
     this.sync();
     const id = readKey(ACTIVE_KEY);
     if (!id || this.status !== "empty") return;
@@ -586,7 +553,6 @@ export class MazeGame {
     this.difficulty = null;
     this.junctions = null;
     this.deadEnds = null;
-    this.walk = null;
     this.mapMark = 0;
     this.gen = null;
     this.pos = [1, 1];
@@ -667,8 +633,6 @@ export class MazeGame {
     this.difficulty = isDifficulty(s.difficulty) ? s.difficulty : null;
     this.junctions = Number.isFinite(s.junctions) ? s.junctions! : null;
     this.deadEnds = Number.isFinite(s.dead_ends) ? s.dead_ends! : null;
-    // game `ready` selalu melaporkan "corridor"; mode baru pasti setelah di-start
-    this.walk = s.status !== "ready" && isWalk(s.walk) ? s.walk : null;
     this.grid = s.grid.map((r) => r.map((v) => (v === 1 ? 1 : 0)));
     if (this.grid[this.exit[1]]?.[this.exit[0]] !== undefined) this.grid[this.exit[1]][this.exit[0]] = 3;
     this.memory = s.memory.map((r) => r.map((v): Cell => (v === 0 || v === 1 ? v : -1)));
@@ -986,9 +950,8 @@ export class MazeGame {
       case "start": {
         const e = d as GameEvents["start"];
         this.round = e.round;
-        if (isWalk(e.walk)) this.walk = e.walk;
         if (this.status === "starting") this.status = "running";
-        this.log("sys", `── run started · round ${e.round}${this.walk === "cell" ? " · step by step" : ""} ──`);
+        this.log("sys", `── run started · round ${e.round} ──`);
         break;
       }
       case "round": {
@@ -1205,8 +1168,6 @@ export const SERVER_SNAPSHOT: GameSnapshot = {
   difficulty: null,
   junctions: null,
   deadEnds: null,
-  walkChoice: "corridor",
-  walk: null,
   link: "off",
   server: "unknown",
 };

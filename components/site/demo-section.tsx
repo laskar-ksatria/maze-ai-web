@@ -5,14 +5,15 @@ import { ProjectTitle } from "@/components/site/project-title";
 /**
  * Section Maze AI, sisi malam. Judul, kontrol, dan kedua layar dirancang muat dalam satu layar
  * laptop, jadi klik robot di hero langsung mendarat di demo yang siap dipakai. Dibuka dengan pita
- * senja sebagai sambungan dari siang di section Farm; scroll-mt negatif melewati pita itu.
+ * senja sebagai sambungan dari siang di section Farm; scroll-mt negatif melewati pita itu
+ * dan sebagian jarak di atas judul.
  */
 export function DemoSection() {
   return (
     <section
       id="demo"
       aria-labelledby="demo-title"
-      className="relative isolate scroll-mt-[calc(-96*var(--band))] bg-night outline-none [--band:3px] lg:[--band:4px]"
+      className="relative isolate scroll-mt-[calc(-96*var(--band)-var(--skip))] bg-night outline-none [--band:3px] [--skip:1.5rem] sm:[--skip:3rem] lg:[--band:4px] lg:[--skip:4.3125rem]"
     >
       <div aria-hidden className="sky-dusk" />
       {/* kertas blueprint samar, seperti labirin bawah tanah di hero */}

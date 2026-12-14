@@ -25,7 +25,7 @@ const ROUTES: Route[] = [
   { method: "POST", path: /^games$/ },
   { method: "GET", path: /^games$/, query: ["limit"] },
   { method: "GET", path: new RegExp(`^games/${ID}$`) },
-  { method: "POST", path: new RegExp(`^games/${ID}/(start|start-step|stop)$`) },
+  { method: "POST", path: new RegExp(`^games/${ID}/(start|stop)$`) },
   { method: "GET", path: new RegExp(`^games/${ID}/stream$`), query: ["last_event_id"], stream: true },
   // kebun bersama: hanya ditonton. `reset` butuh X-Admin-Key dan sengaja tidak diteruskan.
   { method: "GET", path: /^farms\/main$/ },
