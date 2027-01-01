@@ -68,6 +68,7 @@ const RESULT_COPY: Record<Result["reason"], { title: string; body: (r: Result) =
  * Lapisan di atas "Real world":
  * empty (ajakan generate) → loading (menunggu backend) → error (coba lagi);
  * expired (map tidak dimainkan 2 menit) dan done (hasil, bisa disembunyikan untuk melihat labirin).
+ * Di HP tombol utamanya hanya ada di bar bawah, jadi tidak muncul dua kali di layar yang sama.
  */
 function StageOverlay({ onHide }: { onHide: () => void }) {
   const { status, primary } = useDemoActions();
@@ -110,7 +111,7 @@ function StageOverlay({ onHide }: { onHide: () => void }) {
           <p className="max-w-[36ch] text-sm leading-relaxed text-pretty break-words text-sand/80">
             {problem?.message ?? "Couldn't reach the maze server."}
           </p>
-          <PixelButton onClick={() => primary()} className="mt-1 mr-1">
+          <PixelButton onClick={() => primary()} className="mt-1 mr-1 max-md:hidden">
             <PixelIcon name="dice" />
             Try again
           </PixelButton>
@@ -121,7 +122,7 @@ function StageOverlay({ onHide }: { onHide: () => void }) {
           <p className="max-w-[34ch] text-sm leading-relaxed text-pretty text-sand/80">
             A maze waits 2 minutes for play. Generate a fresh one.
           </p>
-          <PixelButton onClick={() => primary()} className="mt-1 mr-1">
+          <PixelButton onClick={() => primary()} className="mt-1 mr-1 max-md:hidden">
             <PixelIcon name="dice" />
             New maze
           </PixelButton>
@@ -143,7 +144,7 @@ function StageOverlay({ onHide }: { onHide: () => void }) {
             <span className="hidden sm:inline"> Generate yours, then let the AI find the exit.</span>
           </p>
           {note && <p className="max-w-[34ch] text-sm leading-relaxed text-pretty text-coral">{note}</p>}
-          <PixelButton onClick={() => primary()} className="mt-1 mr-1">
+          <PixelButton onClick={() => primary()} className="mt-1 mr-1 max-md:hidden">
             <PixelIcon name="dice" />
             Generate maze
           </PixelButton>
@@ -181,7 +182,7 @@ function ResultCard({ result, onNew, onHide }: { result: Result; onNew: () => vo
         <PixelButton tone="secondary" onClick={onHide} className="mr-1" aria-label="Hide the result and look at the maze">
           View maze
         </PixelButton>
-        <PixelButton onClick={onNew} className="mr-1">
+        <PixelButton onClick={onNew} className="mr-1 max-md:hidden">
           <PixelIcon name="dice" />
           New maze
         </PixelButton>
@@ -239,11 +240,16 @@ export function MazeView() {
   const dims = `${w}x${h}`;
 
   return (
-    <div data-demo-stage className="grid gap-8 lg:grid-cols-2 lg:gap-6">
+    <div
+      id="maze-stage"
+      // lg: lebar dibatasi tinggi layar supaya kedua layar utuh terlihat di laptop pendek. 20.5rem = isi di
+      // atas labirin (judul ringkas, lihat page.tsx), 21/15 = rasio labirin, 5.5rem = bingkai dan jarak; tidak lebih sempit dari 52rem
+      className="mx-auto grid w-full scroll-mt-20 gap-8 outline-none lg:max-w-[max(52rem,calc((100svh_-_20.5rem)_*_2.8_+_5.5rem))] lg:grid-cols-2 lg:gap-6"
+    >
       <figure className="flex min-w-0 flex-col gap-3">
         <figcaption className="flex items-baseline justify-between gap-3">
           <span className="font-pixel text-sm text-sand">Real world</span>
-          <span className="text-sm text-muted-foreground">world tileset · 2×</span>
+          <span className="text-sm text-muted-foreground">what you can see</span>
         </figcaption>
         <div
           ref={stage}
@@ -268,7 +274,7 @@ export function MazeView() {
       <figure className="flex min-w-0 flex-col gap-3">
         <figcaption className="flex items-baseline justify-between gap-3">
           <span className="font-pixel text-sm text-sand">Map in the AI&apos;s head</span>
-          <span className="text-sm text-muted-foreground">only cells it already knows</span>
+          <span className="text-sm text-muted-foreground">what it knows so far</span>
         </figcaption>
         <div className="relative pb-5">
           <div data-crt className="bubble-9 relative">

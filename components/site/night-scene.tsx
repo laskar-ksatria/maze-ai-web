@@ -7,8 +7,8 @@ import { measureStage, sizeCanvas } from "@/lib/scene/measure";
 import type { Diorama } from "@/lib/scene/diorama";
 
 /**
- * Dunia yang sama dengan hero, seluruhnya malam: penutup halaman di footer. Baru dibuat saat
- * footer mendekati layar. Posisinya diukur dari elemen induk (lib/scene/measure.ts).
+ * Labirin dan kebun di satu malam yang sama: penutup landing. Baru dibuat saat footer mendekati
+ * layar. Posisinya diukur dari elemen induk (lib/scene/measure.ts).
  */
 export function NightScene() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -39,9 +39,9 @@ export function NightScene() {
       scene.layout(m.stage);
       if (reduce) draw(0, 2400);
     };
-    const draw = (dt: number, clock: number) => {
+    const draw = (_dt: number, clock: number) => {
       if (born < 0) born = clock;
-      scene?.draw(ctx, dt, clock, { seam: w + 999, pointer, scroll: 0, reveal: reduce ? 1 : Math.min(1, (clock - born) / 620) });
+      scene?.draw(ctx, clock, { pointer, reveal: reduce ? 1 : Math.min(1, (clock - born) / 620) });
     };
 
     let visible = false;

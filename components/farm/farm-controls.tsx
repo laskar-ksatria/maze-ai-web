@@ -57,39 +57,25 @@ function FarmStatus() {
   );
 }
 
-/**
- * Bar sehari: empat fase berwarna dan penanda waktu sekarang (bergeser dengan transform).
- * Mulai 1200px status hari/jam ikut di baris bar, sejajar dengan tombol di kanan.
- */
-function DayTrack({ className }: { className?: string }) {
+/** Bar sehari: empat fase berwarna dan penanda waktu sekarang (bergeser dengan transform). */
+function DayTrack() {
   const f = useFarm();
   return (
-    <div className={cn("flex min-w-0 items-center gap-3 min-[75rem]:gap-5", className)}>
-      <span aria-hidden className="font-pixel text-sm">
-        Day
+    // clip: penanda digeser dengan translate selebar bar, tanpa ini halaman mobile bisa digeser ke samping
+    <div aria-hidden className="relative flex h-4 overflow-x-clip border-2">
+      {SPANS.map(([ph, w]) => (
+        <i key={ph} className={cn("h-full", w, PHASE[ph].bar)} />
+      ))}
+      <span className="absolute inset-0" style={{ transform: `translateX(${f.dayPct}%)` }}>
+        <i className="absolute -top-1.5 -bottom-1.5 -left-0.5 w-1 bg-foreground outline-2 outline-background" />
       </span>
-      <div
-        aria-hidden
-        // clip: penanda digeser dengan translate selebar bar, tanpa ini halaman mobile bisa digeser ke samping
-        className="relative flex h-4 min-w-0 flex-1 overflow-x-clip border-2 sm:max-w-80 min-[75rem]:w-72 min-[75rem]:flex-none"
-      >
-        {SPANS.map(([ph, w]) => (
-          <i key={ph} className={cn("h-full", w, PHASE[ph].bar)} />
-        ))}
-        <span className="absolute inset-0" style={{ transform: `translateX(${f.dayPct}%)` }}>
-          <i className="absolute -top-1.5 -bottom-1.5 -left-0.5 w-1 bg-foreground outline-2 outline-background" />
-        </span>
-      </div>
-      <p className="hidden min-w-0 font-mono text-sm text-muted-foreground tabular-nums min-[75rem]:block" aria-live="off">
-        <FarmStatus />
-      </p>
     </div>
   );
 }
 
-function DayLegend({ className }: { className?: string }) {
+function DayLegend() {
   return (
-    <ul aria-hidden className={cn("flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground", className)}>
+    <ul aria-hidden className="hidden flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground sm:flex">
       {SPANS.map(([ph]) => (
         <li key={ph} className="flex items-center gap-1.5">
           <i className={cn("size-2.5 border-2", PHASE[ph].bar)} />
@@ -102,36 +88,27 @@ function DayLegend({ className }: { className?: string }) {
 
 /**
  * Kebunnya satu dan ditonton bersama, jadi tidak ada tombol yang mengubahnya: hanya jendela ke
- * dalam AI-nya. Di mobile tombol ini ada di bar bawah (DemoBar).
+ * dalam AI-nya. Di mobile tombol ini ada di bar bawah (ThumbBar).
  */
 export function FarmButtons({ className }: { className?: string }) {
   return (
     <div className={cn("flex gap-3", className)}>
-      <FarmAiViewer className="mr-1 flex-1 md:flex-none" />
-      <FarmLogViewer className="mr-1 flex-1 md:flex-none" />
+      <FarmAiViewer className="mr-1 flex-1" />
+      <FarmLogViewer className="mr-1 flex-1" />
     </div>
   );
 }
 
-/**
- * Panel di atas peta kebun.
- * Mulai 1200px: baris 1 = bar sehari + status di kiri, tepat sejajar (tengah) dengan tombol di kanan;
- * legenda di baris 2. Di bawahnya: status + tombol, lalu bar sehari selebar layar, lalu legenda.
- * id="farm-demo": awal "satu layar" (panel ini + peta), dipakai FarmWorld untuk mengukur ruang.
- */
-export function FarmControls() {
-  const wide = "min-[75rem]:col-span-1 min-[75rem]:col-start-1";
+/** Siaran langsungnya dalam dua baris: status, hari dan jam, lalu bar sehari dengan legendanya. */
+export function FarmClock({ className }: { className?: string }) {
   return (
-    <div id="farm-demo" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 min-[75rem]:gap-x-10">
-      <p
-        className="col-span-2 min-w-0 font-mono text-sm leading-relaxed text-muted-foreground tabular-nums md:col-span-1 min-[75rem]:hidden"
-        aria-live="off"
-      >
+    <div className={cn("flex flex-col gap-2.5", className)}>
+      {/* barisnya dicadangkan (dua di layar 320): hari dan jam baru muncul setelah tersambung */}
+      <p className="min-h-lh font-mono text-sm leading-relaxed text-muted-foreground tabular-nums max-[22.5rem]:min-h-[2lh]" aria-live="off">
         <FarmStatus />
       </p>
-      <FarmButtons className="hidden md:flex min-[75rem]:col-start-2 min-[75rem]:row-start-1" />
-      <DayTrack className={cn("col-span-2 mt-2 min-[75rem]:row-start-1 min-[75rem]:mt-0", wide)} />
-      <DayLegend className={cn("col-span-2 min-[75rem]:row-start-2 min-[75rem]:-mt-2", wide)} />
+      <DayTrack />
+      <DayLegend />
     </div>
   );
 }

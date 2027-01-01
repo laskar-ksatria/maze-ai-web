@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { TerminalWindowIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { FarmPanel } from "@/components/farm/farm-panel";
+import { Panel } from "@/components/kit/panel";
 import { useFarm } from "@/lib/hooks";
 import type { Decision } from "@/lib/farm/api";
 import { toolCall, type LogEntry } from "@/lib/farm/store";
@@ -92,7 +92,8 @@ function FarmLog() {
 
 export function FarmLogViewer({ className }: { className?: string }) {
   return (
-    <FarmPanel
+    <Panel
+      theme="farm"
       panel="farm_logs"
       title="Farm log"
       description="Every decision since you started watching: the thought, the tool call, and who made it."
@@ -105,6 +106,6 @@ export function FarmLogViewer({ className }: { className?: string }) {
       }
     >
       <FarmLog />
-    </FarmPanel>
+    </Panel>
   );
 }

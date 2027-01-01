@@ -16,8 +16,13 @@ import {
 } from "@/components/ui/drawer";
 import { track, type AnalyticsEvent } from "@/lib/analytics";
 import { useIsDesktop } from "@/lib/hooks";
+import { cn } from "@/lib/utils";
+
+/** Tema isi popup. Popup dirender di luar section-nya, jadi temanya dipasang lagi di sini. */
+const THEME = { farm: "day", mail: "day mail mail-scale" };
 
 type Props = {
+  theme: keyof typeof THEME;
   panel: AnalyticsEvent["panel_open"]["panel"];
   title: string;
   description: string;
@@ -27,8 +32,8 @@ type Props = {
   children: ReactNode;
 };
 
-/** Tombol + popup bertema siang. Desktop membuka dialog, mobile drawer dari bawah. */
-export function FarmPanel({ panel, title, description, button, className, children }: Props) {
+/** Tombol + popup bertema section-nya. Desktop membuka dialog, mobile drawer dari bawah. */
+export function Panel({ theme, panel, title, description, button, className, children }: Props) {
   const desktop = useIsDesktop();
   const [open, setOpen] = useState(false);
   const toggle = (next: boolean) => {
@@ -48,7 +53,10 @@ export function FarmPanel({ panel, title, description, button, className, childr
         <DialogTrigger asChild>{trigger}</DialogTrigger>
         <DialogContent
           showCloseButton={false}
-          className="day flex max-h-[calc(100dvh-6rem)] flex-col gap-4 border-3 bg-background p-5 shadow-px-lg shadow-bark/70 ring-0 sm:max-w-5xl"
+          className={cn(
+            "flex max-h-[calc(100dvh-6rem)] flex-col gap-4 border-3 bg-background p-5 shadow-px-lg shadow-bark/70 ring-0 sm:max-w-5xl",
+            THEME[theme],
+          )}
         >
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-1">
@@ -76,7 +84,12 @@ export function FarmPanel({ panel, title, description, button, className, childr
     // sama dengan LogViewer: matikan trik body vaul supaya halaman tidak melompat saat ditutup
     <Drawer open={open} onOpenChange={toggle} noBodyStyles repositionInputs={false}>
       <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-      <DrawerContent className="day h-[90dvh] border-t-3 bg-background pb-[max(1rem,env(safe-area-inset-bottom))] data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:max-h-[90dvh]">
+      <DrawerContent
+        className={cn(
+          "h-[90dvh] border-t-3 bg-background pb-[max(1rem,env(safe-area-inset-bottom))] data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:max-h-[90dvh]",
+          THEME[theme],
+        )}
+      >
         <DrawerHeader className="flex-row items-center justify-between gap-3 px-4 pt-2 pb-2 text-left group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left">
           <div className="flex flex-col gap-1">
             <DrawerTitle className="font-pixel text-base">{title}</DrawerTitle>

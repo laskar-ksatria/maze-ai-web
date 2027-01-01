@@ -1,19 +1,19 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { glideTo } from "@/lib/site/journey";
+import { glideTo } from "@/lib/site/scroll";
 
-/** Link ke hero dengan gulir halus yang sama dengan pemilih proyek. */
+/** Link ke atas halaman ini ([data-page] di page-wipe.tsx). */
 export function BackToTop({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <a
       href="#top"
       className={className}
       onClick={(e) => {
-        const top = document.getElementById("top");
+        // bukan getElementById: halaman lain yang disembunyikan Activity juga masih ada di DOM
+        const top = e.currentTarget.closest<HTMLElement>("[data-page]");
         if (!top || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        if (window.location.hash) window.history.pushState(null, "", window.location.pathname + window.location.search);
         glideTo(top);
       }}
     >

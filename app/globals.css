@@ -1,13 +1,32 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "../components/alcyone/alcyone.css" layer(components);
 
 @custom-variant dark (&:is(.dark *));
+/* section Mail harus muat satu layar: ruang lebih di layar tinggi, lebih padat di laptop 768p */
+@custom-variant tall {
+  @media (min-height: 60rem) {
+    @slot;
+  }
+}
+@custom-variant short {
+  @media (min-width: 48rem) and (max-height: 44rem) {
+    @slot;
+  }
+}
+
+/* landing: robot berbaris di garis tanah di layar lebar; tanpa varian ini, satu panggung dengan deretan pilihan di bawahnya */
+@custom-variant cols {
+  @media (min-width: 36rem) and (orientation: landscape) {
+    @slot;
+  }
+}
 
 /*
- * Dua palet, satu halaman: kit Maze (malam) dan kit Farm (siang). Komponen memakai token
- * semantik (bg-background, text-foreground, bg-card, border-border, bg-primary, …); isinya
- * berganti sendiri di dalam elemen ber-class `day`.
+ * Empat palet, satu situs: kit Maze (malam), kit Farm (siang), kit Pos (sore, di dalam kantor pos), dan
+ * kit Alcyone (jam tidur). Komponen memakai token semantik (bg-background, text-foreground, bg-card,
+ * border-border, bg-primary, …); isinya berganti sendiri di dalam elemen ber-class `day`, `mail`, atau `bedtime`.
  */
 @theme {
   --color-*: initial;
@@ -25,6 +44,7 @@
   --color-cream: #f4ecd0;
   --color-amber: #ffb627;
   --color-rust: #c2553f;
+  --color-twilight: #4a3a66;
   --color-butter: #ffe28a;
   --color-mint: #3ddc84;
   --color-teal: #1f8f78;
@@ -47,6 +67,52 @@
   --color-paper: #fbf6ea;
   --color-parchment: #f4ecd8;
   --color-tan: #e2d5b8;
+
+  /* kit Pos (sore). Nama = benda di ruang sortir: inkpad outline, stamp cap merah, cap topi robot, badge lencananya */
+  --color-inkpad: #23202e;
+  --color-stamp: #d6452f;
+  --color-seal: #a82d2b;
+  --color-cap: #2f5fc2;
+  --color-badge: #ffc53d;
+  --color-slot: #2f7a52;
+  --color-letter: #fffaf0;
+  --color-plaster: #efe3c8;
+  --color-crease: #e3d6bd;
+  --color-pencil: #5b5466;
+  --color-iron: #5e6676;
+  --color-chrome: #9aa3b2;
+  --color-oak: #6e4526;
+  --color-wainscot: #a8743f;
+  --color-tile: #d2be97;
+  --color-belt: #34313f;
+  --color-tread: #4a4656;
+  --color-blush: #ffd0c4;
+  --color-sage: #c9eed6;
+  --color-led: #120f18;
+
+  /* kit Alcyone (jam tidur). Nama = benda di kamarnya: bonnet topi tidur, brim pinggirannya, lamp lampu meja,
+     quilt selimut, hem jahitannya, frame bingkai kayu jendela chat, whisper dan answer gelembung tiap pihak */
+  --color-navy: #1b2756;
+  --color-bonnet: #3f7fd1;
+  --color-brim: #f4f1e8;
+  --color-lamp: #fe9900;
+  --color-lamplight: #fab455;
+  --color-quilt: #27335d;
+  --color-hem: #4a516d;
+  --color-hem-low: #262c42;
+  --color-moonlit: #c3c8da;
+  --color-haze: #9aa3c4;
+  --color-frame: #b08455;
+  --color-frame-low: #3a2a1c;
+  --color-screen: #0c0f16;
+  --color-titlebar: #1b1d2a;
+  --color-whisper: #1b2137;
+  --color-answer: #173a33;
+  --color-answer-hi: #1f4c43;
+  --color-awake: #63d099;
+  --color-fever: #ff9d8a;
+  --radius-frame: 1.125rem;
+  --shadow-frame: 0 28px 70px rgb(4 6 14 / 0.6);
 
   /* bayangan keras ala pixel (tanpa blur) */
   --shadow-px-sm: 3px 3px 0 0 #07080b;
@@ -75,8 +141,15 @@
   /* robot jatuh ke tempatnya dan memantul sekali; lompat riang; mendarat di samping judul */
   --animate-bot-drop: bot-drop 0.62s linear both;
   --animate-bot-hop: bot-hop 0.6s linear infinite;
-  --animate-bot-land: bot-land 0.5s linear both;
   --animate-snooze: snooze 2.7s steps(9, end) infinite;
+
+  /* Mail: surat masuk/keluar monitor seirama dengan amplop di ban (ARRIVE_MS dan 40% LEAVE_MS di
+     lib/mail/store.ts). Cap jatuh setelah jarum sampai, kertasnya tersentak tepat saat cap mendarat. */
+  --animate-paper-in: paper-in 0.6s cubic-bezier(0.45, 0, 0.55, 1) both;
+  --animate-paper-out: paper-out 0.4s cubic-bezier(0.45, 0, 0.55, 1) both;
+  --animate-belt: belt 0.272s steps(8, end) infinite;
+  --animate-stamp: stamp 0.36s 0.14s both;
+  --animate-thud: thud 0.2s 0.33s steps(4, end);
 
   @keyframes blink {
     50% {
@@ -214,21 +287,53 @@
     }
   }
   /* akhir perjalanan dari hero: jatuh pendek, menyentuh tanah di 44%, pantulan kecil */
-  @keyframes bot-land {
+  @keyframes paper-in {
+    from {
+      transform: translateX(-112%);
+    }
+  }
+  @keyframes paper-out {
+    to {
+      transform: translateX(112%);
+    }
+  }
+  /* satu jarak ruas ban, searah surat */
+  @keyframes belt {
+    to {
+      transform: translateX(calc(8 * var(--s)));
+    }
+  }
+  /* cap karet: jatuh dipercepat, menghantam di 52%, memantul tipis */
+  @keyframes stamp {
     0% {
-      transform: translateY(-35%);
+      scale: 2.2;
+      opacity: 0;
       animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
     }
-    44% {
-      transform: translateY(0);
+    30% {
+      opacity: 1;
+    }
+    52% {
+      scale: 0.93;
       animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
     }
-    70% {
-      transform: translateY(-9%);
-      animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+    74% {
+      scale: 1.04;
     }
     100% {
-      transform: translateY(0);
+      scale: 1;
+      opacity: 1;
+    }
+  }
+  @keyframes thud {
+    0% {
+      translate: 0 3px;
+    }
+    50% {
+      translate: 0 -2px;
+    }
+    100% {
+      translate: 0 0;
     }
   }
   /* huruf z di atas petani yang tidur */
@@ -344,6 +449,58 @@
     color: var(--foreground);
     color-scheme: light;
   }
+  /*
+   * Tema Mail (palet kit Pos): dinding kantor pos, kertas surat, tinta biru-hitam. Dipakai bersama
+   * `day` (class="day mail"); harus ditulis setelahnya supaya menang.
+   */
+  .mail {
+    --background: var(--color-plaster);
+    --foreground: var(--color-inkpad);
+    --card: var(--color-letter);
+    --card-foreground: var(--color-inkpad);
+    --popover: var(--color-letter);
+    --popover-foreground: var(--color-inkpad);
+    --primary: var(--color-cap);
+    --primary-foreground: var(--color-letter);
+    --primary-line: var(--color-inkpad);
+    --primary-edge: var(--color-inkpad);
+    --secondary: var(--color-letter);
+    --secondary-foreground: var(--color-inkpad);
+    --secondary-edge: var(--color-inkpad);
+    --muted: var(--color-crease);
+    --muted-foreground: var(--color-pencil);
+    --accent: var(--color-white);
+    --accent-foreground: var(--color-inkpad);
+    --destructive: var(--color-seal);
+    --border: var(--color-inkpad);
+    --input: var(--color-inkpad);
+    --ring: var(--color-cap);
+    color: var(--foreground);
+    color-scheme: light;
+  }
+  /* Tema Alcyone: kamar tidur malam hari, tombol sewarna pinggiran topinya. */
+  .bedtime {
+    --background: var(--color-night);
+    --foreground: var(--color-cream);
+    --card: var(--color-screen);
+    --card-foreground: var(--color-cream);
+    --primary: var(--color-brim);
+    --primary-foreground: var(--color-navy);
+    --primary-line: var(--color-brim);
+    --primary-edge: var(--color-bonnet);
+    --secondary: var(--color-screen);
+    --secondary-foreground: var(--color-cream);
+    --secondary-edge: var(--color-hem-low);
+    --muted: var(--color-hem-low);
+    --muted-foreground: var(--color-haze);
+    --accent: var(--color-panel);
+    --accent-foreground: var(--color-cream);
+    --destructive: var(--color-fever);
+    --border: var(--color-hem);
+    --input: var(--color-hem);
+    --ring: var(--color-lamp);
+    color: var(--foreground);
+  }
 
   * {
     @apply border-border outline-ring/50;
@@ -418,23 +575,393 @@
     --s: 3px;
     --ground: calc(var(--s) * 76);
   }
-  @media (min-width: 88rem) and (min-height: 44rem) {
+  /* tinggi minimumnya memberi ruang antara teks proyek dan atap gudang (46 piksel dunia) */
+  @media (min-width: 88rem) and (min-height: 52rem) {
     --s: 4px;
   }
-  @media (min-width: 112rem) and (min-height: 56rem) {
+  @media (min-width: 112rem) and (min-height: 63rem) {
     --s: 5px;
   }
 }
 
-/* Pita langit 4×96 px dengan dither Bayer, diulang ke samping: malam → fajar, siang → senja. */
-@utility sky-dawn {
-  background: url("/assets/dawn.png") 0 0 / calc(4 * var(--band, 3px)) calc(96 * var(--band, 3px)) repeat-x;
-  height: calc(96 * var(--band, 3px));
-  image-rendering: pixelated;
-}
-@utility sky-dusk {
-  background: url("/assets/dusk.png") 0 0 / calc(4 * var(--band, 3px)) calc(96 * var(--band, 3px)) repeat-x;
-  height: calc(96 * var(--band, 3px));
-  image-rendering: pixelated;
+/*
+ * Ajakan di akhir halaman robot. --s = 1 piksel dunia (canvas, lib/scene/world.ts), --u = 1 piksel robot,
+ * --ground = tebal tanah di bawah kaki robot, --word = ukuran judul (kelipatan 8 px supaya piksel hurufnya bulat).
+ */
+@utility stage-scale {
+  --s: 2px;
+  --u: calc(var(--s) * 3);
+  --ground: calc(var(--s) * 12);
+  --word: 2.5rem;
+  @media (min-width: 23rem) {
+    --word: 3rem;
+  }
+  @media (min-width: 40rem) and (min-height: 60rem) {
+    --s: 3px;
+    --word: 5rem;
+  }
+  @media (min-width: 36rem) and (orientation: landscape) {
+    --s: 2px;
+    --ground: calc(var(--s) * 40);
+    --word: 2rem;
+  }
+  @media (min-width: 48rem) and (min-height: 30rem) and (orientation: landscape) {
+    --ground: calc(var(--s) * 66);
+    --word: 4rem;
+  }
+  @media (min-width: 64rem) and (min-height: 36rem) and (orientation: landscape) {
+    --word: 5rem;
+  }
+  /* tinggi minimum tiap tingkat: judul dan kalimatnya harus muat di atas bulan (140 piksel dunia) */
+  @media (min-width: 75rem) and (min-height: 49rem) and (orientation: landscape) {
+    --s: 3px;
+    --ground: calc(var(--s) * 44);
+    --word: 6rem;
+  }
+  @media (min-width: 88rem) and (min-height: 54rem) and (orientation: landscape) {
+    --ground: calc(var(--s) * 60);
+    --word: 7.5rem;
+  }
+  @media (min-width: 112rem) and (min-height: 70rem) and (orientation: landscape) {
+    --s: 4px;
+    --ground: calc(var(--s) * 56);
+    --word: 9.5rem;
+  }
+  @media (min-width: 150rem) and (min-height: 84rem) and (orientation: landscape) {
+    --s: 5px;
+    --word: 12rem;
+  }
 }
 
+/*
+ * Halaman Alcyone. --log = tinggi daftar pesan: setinggi mungkin selama seluruh jendelanya masih muat satu layar
+ * di bawah navigasi. Di layar tinggi, jendelanya mengisi sisa layar di bawah judul.
+ */
+@utility chat-scale {
+  --log: clamp(15rem, calc(100svh - 24.5rem), 36rem);
+  @media (min-width: 48rem) {
+    --log: max(26rem, min(100svh - 17rem, 38rem), min(100svh - 29.5rem, 52rem));
+  }
+}
+
+/*
+ * Landing (components/landing/line-up.tsx). Tegak: robot terpilih naik ke panggung dua kali lebih besar
+ * (--zoom) dari deretan di bawah garis tanah. `cols`: keempatnya berbaris di garis tanah.
+ * --lift = jarak dari deretan ke garis tanah. Bangunan setinggi 124 piksel dunia harus muat di bawah teks.
+ */
+@utility lineup-scale {
+  --s: 2px;
+  --u: calc(var(--s) * 1.5);
+  --zoom: 2;
+  --safe: max(1rem, env(safe-area-inset-bottom));
+  --lift: 5.5rem;
+  --ground: calc(var(--safe) + 4.25rem + var(--lift) + 1.5rem);
+  --word: clamp(3rem, 17.5vw, 4.5rem);
+  --word-top: calc(env(safe-area-inset-top) + clamp(3.25rem, 9.5svh, 7rem));
+  /* HP pendek: bangunannya diperkecil supaya tidak menyentuh teks */
+  @media (max-height: 39rem) and (orientation: portrait) {
+    --s: 1.5px;
+  }
+  @media (min-width: 40rem) and (min-height: 60rem) {
+    --s: 3px;
+    --word: 7rem;
+  }
+  @media (min-width: 36rem) and (orientation: landscape) {
+    --s: 1.5px;
+    --u: calc(var(--s) * 3);
+    --zoom: 1;
+    --lift: 0px;
+    --ground: 4.25rem;
+    --word: 2.5rem;
+    --word-top: 1rem;
+  }
+  @media (min-width: 60rem) and (min-height: 36rem) and (orientation: landscape) {
+    --s: 2px;
+    --ground: 6.5rem;
+    --word: 5rem;
+    --word-top: 12svh;
+  }
+  @media (min-width: 80rem) and (min-height: 46rem) and (orientation: landscape) {
+    --s: 3px;
+    --word: 6rem;
+    --word-top: 9svh;
+  }
+  @media (min-width: 88rem) and (min-height: 54rem) and (orientation: landscape) {
+    --ground: 7rem;
+    --word: 7rem;
+    --word-top: 14svh;
+  }
+  @media (min-width: 112rem) and (min-height: 70rem) and (orientation: landscape) {
+    --s: 4px;
+    --ground: 8.5rem;
+    --word: 9rem;
+  }
+  @media (min-width: 150rem) and (min-height: 84rem) and (orientation: landscape) {
+    --s: 5px;
+    --word: 12rem;
+  }
+}
+
+/*
+ * Ruang sortir Mail: --s = 1 piksel dunia, dipakai canvas (lib/mail/room.ts) dan semua tekstur di
+ * sekitarnya, jadi garis wallpaper, bingkai monitor, dan mesinnya setebal yang sama.
+ */
+@utility mail-scale {
+  --s: 2px;
+  @media (max-width: 22.5rem) {
+    --s: 1.5px;
+  }
+  /* section-nya harus muat satu layar, jadi skalanya juga menunggu layar yang cukup tinggi */
+  @media (min-width: 48rem) and (min-height: 49rem) {
+    --s: 3px;
+  }
+  @media (min-width: 112rem) and (min-height: 57rem) {
+    --s: 4px;
+  }
+}
+/* Tekstur pixel berulang dari PNG kecil: image-rendering dan background-size bergantung --s. */
+@utility bg-wallpaper {
+  background: url("/assets/wallpaper.png") 0 0 / calc(10 * var(--s)) calc(10 * var(--s));
+  image-rendering: pixelated;
+}
+@utility bg-desk {
+  background: url("/assets/desk.png") 0 0 / calc(128 * var(--s)) calc(64 * var(--s));
+  image-rendering: pixelated;
+}
+@utility airmail-band {
+  background: url("/assets/airmail.png") 0 0 / calc(48 * var(--s)) calc(8 * var(--s)) repeat-x;
+  height: calc(8 * var(--s));
+  image-rendering: pixelated;
+}
+/* Pinggiran kartu pos: pita airmail di keempat sisi. Isi dimulai setelah padding selebar pitanya. */
+@utility airmail-frame {
+  --edge: calc(8 * var(--a, 1px));
+  --run: calc(48 * var(--a, 1px));
+  background:
+    url("/assets/airmail.png") 0 0 / var(--run) var(--edge) repeat-x,
+    url("/assets/airmail.png") 0 100% / var(--run) var(--edge) repeat-x,
+    url("/assets/airmail-y.png") 0 0 / var(--edge) var(--run) repeat-y,
+    url("/assets/airmail-y.png") 100% 0 / var(--edge) var(--run) repeat-y,
+    var(--color-letter);
+  padding: var(--edge);
+  image-rendering: pixelated;
+}
+/* Tinta cap karet yang tidak rata: topeng berlubang di atas warna apa pun. */
+@utility mask-ink {
+  mask: url("/assets/ink.png") 0 0 / 96px 96px;
+}
+/* Papan LED: titik-titik lampu padam di latar hitam. */
+@utility bg-led-dots {
+  background: radial-gradient(--alpha(var(--color-letter) / 9%) 1px, transparent 1.2px) 0 0 / 5px 5px var(--color-led);
+}
+/* Permukaan ban di balik surat pada monitor, bergeser selama surat meluncur. */
+@utility bg-treads {
+  background: repeating-linear-gradient(90deg, var(--color-tread) 0 calc(2 * var(--s)), var(--color-belt) 0 calc(8 * var(--s)));
+}
+
+/*
+ * Pindah halaman (components/site/page-wipe.tsx): halaman baru dibuka oleh garis dither yang sama
+ * dengan batas malam dan siang di landing. Pseudo-element View Transitions tidak punya kelas
+ * Tailwind. Topengnya dua lapis: tepi Bayer (PNG 4×32, 1 piksel = --wipe-px) dan isi penuh di belakangnya.
+ */
+@layer base {
+  :root {
+    --wipe-px: 4px;
+    --wipe-edge: calc(32 * var(--wipe-px));
+    --wipe-ms: 720ms;
+    --wipe-ease: cubic-bezier(0.72, 0, 0.18, 1);
+  }
+  @media (max-width: 48rem) {
+    :root {
+      --wipe-px: 3px;
+      --wipe-ms: 620ms;
+    }
+  }
+  ::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-new(.wipe-rise),
+  ::view-transition-new(.wipe-fall),
+  ::view-transition-new(.wipe-west),
+  ::view-transition-new(.wipe-east) {
+    animation: var(--wipe-ms) var(--wipe-ease) both;
+    mix-blend-mode: normal;
+    mask-repeat: repeat-x, no-repeat;
+    mask-size:
+      calc(4 * var(--wipe-px)) var(--wipe-edge),
+      100% 100%;
+    image-rendering: pixelated;
+  }
+  ::view-transition-new(.wipe-rise) {
+    animation-name: wipe-rise;
+    mask-image: url("/assets/edge-top.png"), linear-gradient(#000 0 0);
+  }
+  ::view-transition-new(.wipe-fall) {
+    animation-name: wipe-fall;
+    mask-image: url("/assets/edge-bottom.png"), linear-gradient(#000 0 0);
+    mask-size:
+      calc(4 * var(--wipe-px)) var(--wipe-edge),
+      100% 100vh;
+  }
+  ::view-transition-new(.wipe-west),
+  ::view-transition-new(.wipe-east) {
+    mask-repeat: repeat-y, no-repeat;
+    mask-size:
+      var(--wipe-edge) calc(4 * var(--wipe-px)),
+      100% 100%;
+  }
+  ::view-transition-new(.wipe-west) {
+    animation-name: wipe-west;
+    mask-image: url("/assets/edge-left.png"), linear-gradient(#000 0 0);
+  }
+  ::view-transition-new(.wipe-east) {
+    animation-name: wipe-east;
+    mask-image: url("/assets/edge-right.png"), linear-gradient(#000 0 0);
+  }
+  ::view-transition-old(.under-rise),
+  ::view-transition-old(.under-fall),
+  ::view-transition-old(.under-west),
+  ::view-transition-old(.under-east) {
+    animation: var(--wipe-ms) var(--wipe-ease) both;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-old(.under-rise) {
+    animation-name: under-rise;
+  }
+  ::view-transition-old(.under-fall) {
+    animation-name: under-fall;
+  }
+  ::view-transition-old(.under-west) {
+    animation-name: under-west;
+  }
+  ::view-transition-old(.under-east) {
+    animation-name: under-east;
+  }
+
+  /* robotnya berjalan ke tempat baru dengan empat lompatan kecil; pikselnya tetap tajam */
+  ::view-transition-group(.bot-walk) {
+    animation-duration: var(--wipe-ms);
+    animation-timing-function: var(--wipe-ease);
+    z-index: 10;
+  }
+  ::view-transition-image-pair(.bot-walk) {
+    animation: bot-walk var(--wipe-ms) linear both;
+  }
+  ::view-transition-old(.bot-walk) {
+    display: none;
+  }
+  ::view-transition-new(.bot-walk) {
+    animation: none;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+  }
+
+  /* navigasi tidak ikut bergeser */
+  ::view-transition-group(site-nav) {
+    animation: none;
+    z-index: 20;
+  }
+  ::view-transition-old(site-nav) {
+    display: none;
+  }
+
+  @keyframes wipe-rise {
+    from {
+      mask-position:
+        0 100vh,
+        0 calc(100vh + var(--wipe-edge));
+    }
+    to {
+      mask-position:
+        0 calc(-1 * var(--wipe-edge)),
+        0 0;
+    }
+  }
+  @keyframes wipe-fall {
+    from {
+      mask-position:
+        0 calc(-1 * var(--wipe-edge)),
+        0 calc(-100vh - var(--wipe-edge));
+    }
+    to {
+      mask-position:
+        0 100vh,
+        0 0;
+    }
+  }
+  @keyframes wipe-west {
+    from {
+      mask-position:
+        100vw 0,
+        calc(100vw + var(--wipe-edge)) 0;
+    }
+    to {
+      mask-position:
+        calc(-1 * var(--wipe-edge)) 0,
+        0 0;
+    }
+  }
+  @keyframes wipe-east {
+    from {
+      mask-position:
+        calc(-1 * var(--wipe-edge)) 0,
+        calc(-100vw - var(--wipe-edge)) 0;
+    }
+    to {
+      mask-position:
+        100vw 0,
+        0 0;
+    }
+  }
+  @keyframes under-rise {
+    to {
+      translate: 0 -12vh;
+    }
+  }
+  @keyframes under-fall {
+    to {
+      translate: 0 12vh;
+    }
+  }
+  @keyframes under-west {
+    to {
+      translate: -8vw 0;
+    }
+  }
+  @keyframes under-east {
+    to {
+      translate: 8vw 0;
+    }
+  }
+  @keyframes bot-walk {
+    0%,
+    25%,
+    50%,
+    75%,
+    100% {
+      translate: 0 0;
+      animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
+    }
+    12.5%,
+    37.5%,
+    62.5% {
+      translate: 0 -16px;
+      animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+    }
+    87.5% {
+      translate: 0 -8px;
+      animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-image-pair(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation-duration: 0s !important;
+      animation-delay: 0s !important;
+    }
+  }
+}

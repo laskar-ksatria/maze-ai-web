@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Bot, type Pose } from "@/components/kit/bot";
-import { useFarmerAsleep, useGameResult, useGameStatus } from "@/lib/hooks";
-import { onTrip, type Project } from "@/lib/site/journey";
+import { useFarmerAsleep, useGameResult, useGameStatus, useMail } from "@/lib/hooks";
+import { Traveller } from "@/components/site/page-wipe";
+import { ROBOTS, type Project } from "@/lib/site/robots";
 
 // kelipatan 16 px: 1 piksel robot = 1/16 em, jadi selalu bilangan bulat dan tajam
 const TITLE_SIZE = "text-[3rem] sm:text-[4rem] lg:text-[5rem] xl:text-[6rem]";
@@ -22,46 +23,40 @@ function FarmMascot() {
   return <Bot name="farm" pose={useFarmerAsleep() ? "sleep" : "idle"} />;
 }
 
+/** Robot pos bersorak saat surat dari pengunjung ini selesai dicap. */
+function MailMascot() {
+  const mine = useMail((v) => v.isMine && (v.phase === "verdict" || v.phase === "leave"));
+  return <Bot name="mail" pose={mine ? "cheer" : "idle"} />;
+}
+
+/** Alcyone tidak memakai judul ini: ia berdiri di atas jendela chat-nya (components/alcyone/chat-window.tsx). */
+const MASCOT: Record<Exclude<Project, "alcyone">, () => ReactNode> = { maze: MazeMascot, farm: FarmMascot, mail: MailMascot };
+
 /**
- * Judul section dengan robotnya berdiri di samping kanan, sejajar garis dasar huruf. Bila robot
- * datang dari hero (site/courier.tsx), tempatnya kosong dulu sampai robot mendarat.
+ * Judul halaman dengan robotnya berdiri di samping kanan, sejajar garis dasar huruf. Robot ini yang
+ * berjalan dari landing, dan dari ajakan di akhir halaman lain (lihat page-wipe.tsx).
  */
-export function ProjectTitle({ project, id, name, className }: { project: Project; id: string; name: string; className?: string }) {
-  const [bot, setBot] = useState<"home" | "away" | "landed">("home");
-
-  useEffect(
-    () =>
-      onTrip((phase, trip) => {
-        if (trip.project !== project || !trip.from) return;
-        setBot(phase === "start" ? "away" : phase === "arrive" ? "landed" : "home");
-      }),
-    [project],
-  );
-
+export function ProjectTitle({ project, id, className }: { project: keyof typeof MASCOT; id: string; className?: string }) {
+  const Mascot = MASCOT[project];
+  const { name } = ROBOTS[project];
   return (
-    <div
-      data-bot-state={bot}
-      className={cn("group/title flex w-fit items-end gap-x-[0.25em] font-pixel", TITLE_SIZE, className)}
-    >
-      <h2 id={id} className="leading-[0.9]">
+    <div className={cn("flex w-fit items-end gap-x-[0.25em] font-pixel", TITLE_SIZE, className)}>
+      <h1 id={id} className="leading-[0.9]">
         <span className="sr-only">{name}</span>
-        <span aria-hidden data-jump className="flex gap-x-[0.5em] [text-shadow:0.0625em_0.0625em_0_var(--drop)]">
+        <span aria-hidden className="flex gap-x-[0.5em] [text-shadow:0.0625em_0.0625em_0_var(--drop)]">
           {name.split(" ").map((word) => (
             <span key={word} className="block">
               {word}
             </span>
           ))}
         </span>
-      </h2>
+      </h1>
       {/* mb: garis dasar huruf ada 0.0625em di atas tepi bawah baris (metrik Silkscreen) */}
-      <span
-        data-perch={project}
-        className="mb-[0.0625em] block shrink-0 [--u:0.0625em] group-data-[bot-state=away]/title:opacity-0"
-      >
-        <span className="block group-data-[bot-state=landed]/title:motion-safe:animate-bot-land">
-          {project === "maze" ? <MazeMascot /> : <FarmMascot />}
+      <Traveller robot={project}>
+        <span className="mb-[0.0625em] block shrink-0 [--u:0.0625em]">
+          <Mascot />
         </span>
-      </span>
+      </Traveller>
     </div>
   );
 }

@@ -1,0 +1,312 @@
+/*
+ * Gerak Alcyone (components/alcyone/alcyone.tsx). Vanilla CSS karena tiap suasana hati menggerakkan belasan
+ * bagian SVG dengan poros dan keyframe sendiri. Hanya transform dan opacity. Diimpor globals.css ke dalam
+ * layer components.
+ */
+.al {
+  display: block;
+  overflow: visible;
+}
+.al .al-ec,
+.al .al-m2,
+.al .al-page {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .al .al-tail {
+    transform-origin: 76px 8px;
+    shape-rendering: geometricPrecision;
+    animation: al-sway 3.2s ease-in-out infinite;
+  }
+  .al .al-star {
+    transform-origin: 96.5px 37px;
+    animation: al-glow 2.2s ease-in-out infinite;
+  }
+  .al .al-bob {
+    animation: al-bob 2.2s steps(1) infinite;
+  }
+  .al .al-head {
+    animation: al-bob 2.2s 0.35s steps(1) infinite;
+  }
+  .al .al-eo {
+    animation: al-open 4.4s steps(1) infinite;
+  }
+  .al .al-ec {
+    animation: al-shut 4.4s steps(1) infinite;
+  }
+  .al .al-look {
+    animation: al-look 3.2s steps(1) infinite;
+  }
+  .al .al-rise {
+    animation: al-rise 3s linear infinite;
+  }
+  .al .al-tw {
+    animation: al-tw 1.5s ease-in-out infinite;
+  }
+  .al .al-twin {
+    animation: al-glow 0.9s ease-in-out infinite;
+  }
+  .al .al-beat {
+    animation: al-beat 0.9s ease-in-out infinite;
+  }
+
+  .al-hello .al-bob,
+  .al-hello .al-head,
+  .al-tell .al-bob,
+  .al-love .al-bob {
+    animation-duration: 1s;
+  }
+  .al-hello .al-wave {
+    transform-origin: 82px 90px;
+    animation: al-wave 0.42s ease-in-out infinite alternate;
+  }
+  .al-think .al-star,
+  .al-write .al-star,
+  .al-tell .al-star {
+    animation-duration: 1s;
+  }
+  .al-think .al-d1 {
+    animation: al-dot1 1.8s steps(1) infinite;
+  }
+  .al-think .al-d2 {
+    animation: al-dot2 1.8s steps(1) infinite;
+  }
+  .al-think .al-d3 {
+    animation: al-dot3 1.8s steps(1) infinite;
+  }
+  .al-write .al-pen {
+    animation: al-pen 4.2s linear infinite;
+  }
+  .al-write .al-follow {
+    animation: al-follow 4.2s steps(1) infinite;
+  }
+  .al-write .al-ln1 {
+    animation: al-ln1 4.2s linear infinite;
+  }
+  .al-write .al-ln2 {
+    animation: al-ln2 4.2s linear infinite;
+  }
+  .al-write .al-ln3 {
+    animation: al-ln3 4.2s linear infinite;
+  }
+  .al-tell .al-m1 {
+    animation: al-mouth1 0.72s steps(1) infinite;
+  }
+  .al-tell .al-m2 {
+    animation: al-mouth2 0.72s steps(1) infinite;
+  }
+  .al-tell .al-core {
+    transform-origin: 62.4px 90.4px;
+    animation: al-glow 1s ease-in-out infinite;
+  }
+  .al-jump .al-all {
+    animation: al-jump 1.1s ease-in-out infinite;
+  }
+  .al-jump .al-bob,
+  .al-jump .al-head {
+    animation: none;
+  }
+  .al-jump .al-tail {
+    animation: al-flap 1.1s ease-in-out infinite;
+  }
+  .al-curious .al-ask {
+    animation: al-ask 1.4s steps(1) infinite;
+  }
+  .al-oops .al-head {
+    animation: al-shake 2.6s steps(1) infinite;
+  }
+  .al-oops .al-tear {
+    animation: al-tear 1.7s linear infinite;
+  }
+  .al-read .al-hold {
+    animation: al-hover 2.4s steps(1) infinite;
+  }
+  .al-read .al-scan {
+    animation: al-scan 2.4s steps(1) infinite;
+  }
+  .al-read .al-page {
+    transform-origin: 59.2px 90px;
+    animation: al-page 4.8s ease-in-out infinite;
+  }
+  .al-sleep .al-bob,
+  .al-sleep .al-head {
+    animation-duration: 3.8s;
+  }
+  .al-sleep .al-star {
+    animation: none;
+    opacity: 0.6;
+  }
+  .al-sleep .al-tail {
+    animation-duration: 6s;
+  }
+  .al-sleep .al-puff {
+    transform-origin: 58px 70.7px;
+    animation: al-puff 3.8s ease-in-out infinite;
+  }
+  .al-sleep .al-z1 {
+    animation: al-z 3.8s linear infinite;
+  }
+  .al-sleep .al-z2 {
+    animation: al-z 3.8s 1.2s linear infinite backwards;
+  }
+  .al-one .al-all {
+    animation: al-bob 2.2s steps(1) infinite;
+  }
+}
+
+@keyframes al-bob {
+  0% { transform: translateY(0); }
+  50%, 100% { transform: translateY(1px); }
+}
+@keyframes al-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes al-flap {
+  0%, 100% { transform: rotate(3deg); }
+  35% { transform: rotate(6deg); }
+  65% { transform: rotate(-9deg); }
+}
+@keyframes al-glow {
+  0%, 100% { transform: scale(0.88); }
+  50% { transform: scale(1.14); }
+}
+@keyframes al-open {
+  0% { opacity: 1; }
+  94%, 100% { opacity: 0; }
+}
+@keyframes al-shut {
+  0% { opacity: 0; }
+  94%, 100% { opacity: 1; }
+}
+@keyframes al-wave {
+  from { transform: rotate(-10deg); }
+  to { transform: rotate(20deg); }
+}
+@keyframes al-look {
+  0% { transform: translateX(0); }
+  35% { transform: translateX(-4px); }
+  70%, 100% { transform: translateX(2px); }
+}
+@keyframes al-dot1 {
+  0% { opacity: 0; }
+  15%, 100% { opacity: 1; }
+}
+@keyframes al-dot2 {
+  0% { opacity: 0; }
+  40%, 100% { opacity: 1; }
+}
+@keyframes al-dot3 {
+  0% { opacity: 0; }
+  65%, 100% { opacity: 1; }
+}
+/* pensil menulis tiga baris, lalu terangkat dan kembali ke awal */
+@keyframes al-pen {
+  0% { transform: translate(-11px, -3px); }
+  26% { transform: translate(5px, -3px); }
+  32% { transform: translate(-11px, -0.5px); }
+  60% { transform: translate(9px, -0.5px); }
+  66% { transform: translate(-11px, 2px); }
+  84% { transform: translate(1px, 2px); }
+  92% { transform: translate(3px, -6px); }
+  100% { transform: translate(-11px, -3px); }
+}
+@keyframes al-follow {
+  0% { transform: translateX(-2px); }
+  14% { transform: translateX(0); }
+  32% { transform: translateX(-2px); }
+  46% { transform: translateX(1px); }
+  66% { transform: translateX(-2px); }
+  78%, 100% { transform: translateX(0); }
+}
+@keyframes al-ln1 {
+  0% { transform: scaleX(0); }
+  26%, 95% { transform: scaleX(1); }
+  96%, 100% { transform: scaleX(0); }
+}
+@keyframes al-ln2 {
+  0%, 32% { transform: scaleX(0); }
+  60%, 95% { transform: scaleX(1); }
+  96%, 100% { transform: scaleX(0); }
+}
+@keyframes al-ln3 {
+  0%, 66% { transform: scaleX(0); }
+  84%, 95% { transform: scaleX(1); }
+  96%, 100% { transform: scaleX(0); }
+}
+@keyframes al-mouth1 {
+  0% { opacity: 1; }
+  25% { opacity: 0; }
+  40% { opacity: 1; }
+  70%, 100% { opacity: 0; }
+}
+@keyframes al-mouth2 {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  40% { opacity: 0; }
+  70%, 100% { opacity: 1; }
+}
+@keyframes al-rise {
+  0% { transform: translateY(8px); opacity: 0; }
+  20% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translateY(-34px); opacity: 0; }
+}
+@keyframes al-jump {
+  0%, 100% { transform: translateY(0); }
+  12% { transform: translateY(1px); }
+  45%, 58% { transform: translateY(-10px); }
+  88% { transform: translateY(0); }
+}
+@keyframes al-tw {
+  0%, 100% { transform: scale(0.3); opacity: 0.2; }
+  50% { transform: scale(1); opacity: 1; }
+}
+@keyframes al-beat {
+  0%, 100% { transform: scale(0.9); }
+  30% { transform: scale(1.1); }
+}
+@keyframes al-ask {
+  0% { transform: translateY(0); }
+  50%, 100% { transform: translateY(-2px); }
+}
+@keyframes al-shake {
+  0% { transform: translateX(0); }
+  50% { transform: translateX(-1px); }
+  56% { transform: translateX(1px); }
+  62% { transform: translateX(-1px); }
+  68% { transform: translateX(1px); }
+  74%, 100% { transform: translateX(0); }
+}
+@keyframes al-tear {
+  0% { transform: translateY(-1px); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateY(9px); opacity: 0; }
+}
+@keyframes al-hover {
+  0% { transform: translateY(0); }
+  50%, 100% { transform: translateY(-1px); }
+}
+@keyframes al-scan {
+  0% { transform: translateX(-2px); }
+  33% { transform: translateX(0); }
+  66%, 100% { transform: translateX(2px); }
+}
+@keyframes al-page {
+  0%, 72% { transform: scaleX(1); opacity: 0; }
+  73% { transform: scaleX(1); opacity: 1; }
+  94% { transform: scaleX(-1); opacity: 1; }
+  95%, 100% { transform: scaleX(-1); opacity: 0; }
+}
+@keyframes al-puff {
+  0%, 100% { transform: scale(0.8); }
+  50% { transform: scale(1.5); }
+}
+@keyframes al-z {
+  0% { transform: translateY(8px); opacity: 0; }
+  25% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translateY(-12px); opacity: 0; }
+}

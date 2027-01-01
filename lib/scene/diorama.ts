@@ -1,13 +1,9 @@
 /**
- * Diorama hero: satu dunia, dua cahaya.
+ * Diorama malam di footer landing: labirin di kiri, kebun di kanan, satu bulan di tengah.
  *
- * Tanah kiri adalah labirin (potongan bawah tanah), tanah kanan adalah kebun. Dunia yang sama
- * digambar dua kali: versi malam (bulan, gelap, lentera) dan versi siang (matahari, awan,
- * tanaman tumbuh). Versi siang lalu ditempel di kanan `seam`, garis fajar dengan tepi dither
- * Bayer. Menggeser seam berarti menggeser malam dan siang, bukan dunianya.
- *
- * Kursor jadi lentera di sisi malam (membuka labirin yang gelap) dan awan hujan di sisi siang
- * (menyiram tanaman). Robotnya sendiri elemen DOM (kit/bot.tsx) yang berdiri di atas canvas ini.
+ * Tanahnya dilukis seperti siang hari, lalu digelapkan jadi tiga tingkat terang yang dipilih per piksel
+ * oleh cahaya terdekat. Kursor jadi lentera yang membuka labirin di bawah tanah. Robotnya sendiri
+ * elemen DOM (kit/bot.tsx) yang berdiri di atas canvas ini.
  *
  * Semua ukuran dalam piksel dunia; canvas diperbesar CSS tanpa smoothing (--s di globals.css).
  */
@@ -16,7 +12,8 @@ import { makeTree } from "@/lib/farm/draw";
 import { bayer, dither, h2, rng, vn } from "@/lib/farm/noise";
 import { carveMaze, type CarveOp } from "@/lib/maze/carve";
 import { exitFrame, floorAt, tile, wallMask, type Kit } from "@/lib/kit/kit";
-import { MAZE, clamp, makeAura, makeCloud, makeMoon, makeRays, makeSun, mix, pack, paint, rgb } from "@/lib/scene/sky";
+import { MAZE, clamp, makeAura, makeMoon, mix, pack, paint, rgb } from "@/lib/scene/sky";
+import { bayerPatterns, tinted } from "@/lib/scene/world";
 
 export type Stage = {
   w: number;
@@ -35,11 +32,7 @@ export type Stage = {
 };
 
 export type Light = {
-  /** posisi garis fajar; kiri malam, kanan siang */
-  seam: number;
   pointer: { x: number; y: number } | null;
-  /** 0..1, seberapa jauh hero sudah tergulir */
-  scroll: number;
   /** 0..1, kemunculan awal (dither) */
   reveal: number;
 };
@@ -52,37 +45,10 @@ const smooth = (t: number) => {
 };
 
 const T = 16;
-/** lebar satu anak tangga dither di garis fajar */
-const STEP = 2;
-
-/** 17 pola Bayer 4×4 (0..16 piksel terisi), untuk menghapus atau menyisakan piksel bertahap. */
-function bayerPatterns(ctx: CanvasRenderingContext2D) {
-  return Array.from({ length: 17 }, (_, level) => {
-    const c = mkc(4, 4);
-    const x = ctx2d(c);
-    for (let i = 0; i < 16; i++) if (bayer(i & 3, i >> 2) * 16 < level) x.fillRect(i & 3, i >> 2, 1, 1);
-    return ctx.createPattern(c, "repeat")!;
-  });
-}
-
 /* ── tanah ─────────────────────────────────────────────────────────────── */
 
-type Crop = { x: number; kind: "corn" | "wheat"; stage: number; wet: number; ripe: number; pop: number };
-type Hen = { x: number; to: number; flip: boolean; next: number; moving: boolean };
-type Drop = { x: number; y: number; v: number };
+type Crop = { x: number; kind: "corn" | "wheat"; stage: number };
 type Star = { x: number; y: number; big: boolean; hue: string; beat: number };
-
-/** Versi gelap sebuah sprite, untuk objek hidup di sisi malam. */
-function tinted(src: HTMLCanvasElement, k: number, color: string) {
-  const c = mkc(src.width, src.height);
-  const x = ctx2d(c);
-  x.drawImage(src, 0, 0);
-  x.globalCompositeOperation = "source-atop";
-  x.globalAlpha = k;
-  x.fillStyle = color;
-  x.fillRect(0, 0, c.width, c.height);
-  return c;
-}
 
 const SHADE = "#0f1830";
 
@@ -90,23 +56,10 @@ export class Diorama {
   private stage!: Stage;
   private R = 40;
   private patterns: CanvasPattern[];
-  /** anak tangga dither di tiap sisi garis fajar; lebih sempit di HP supaya tidak mengenai teks */
-  private steps = 4;
-
-  private night = mkc(1, 1);
-  private day = mkc(1, 1);
-  private n2d = ctx2d(this.night);
-  private d2d = ctx2d(this.day);
 
   private nightSky!: HTMLCanvasElement;
-  private daySky!: HTMLCanvasElement;
-  private land!: HTMLCanvasElement;
   private moon!: HTMLCanvasElement;
-  private sun!: HTMLCanvasElement;
-  private rays: HTMLCanvasElement[] = [];
   private aura!: HTMLCanvasElement;
-  private clouds: { img: HTMLCanvasElement; x: number; y: number; v: number }[] = [];
-  private rain!: HTMLCanvasElement;
   private stars: Star[] = [];
 
   /** tanah malam: tiga tingkat terang, dipilih per piksel oleh cahaya */
@@ -119,12 +72,10 @@ export class Diorama {
   private route: [number, number][] = [];
 
   private crops: Crop[] = [];
-  private hens: Hen[] = [];
-  private drops: Drop[] = [];
-  private cloud = { x: -99, y: -99, on: 0 };
+  /** ayam tidur, titik tengahnya */
+  private hens: number[] = [];
   private nightCrops: FarmArt["crops"];
   private nightHen: HTMLCanvasElement;
-  private grow = 0;
 
   constructor(
     ctx: CanvasRenderingContext2D,
@@ -147,14 +98,8 @@ export class Diorama {
 
   layout(stage: Stage) {
     this.stage = stage;
-    const { w, h, gy, top, farm } = stage;
-    for (const [c, x] of [[this.night, this.n2d], [this.day, this.d2d]] as const) {
-      c.width = w;
-      c.height = h;
-      x.imageSmoothingEnabled = false;
-    }
+    const { w, gy, top, farm } = stage;
     this.R = clamp(Math.floor((gy - top - 2) / 2), 26, 54);
-    this.steps = w < 220 ? 3 : 4;
 
     const skyH = gy + 8;
     const [night, panel, panel2, wall] = [MAZE.night, MAZE.panel, MAZE.panel2, MAZE.wall].map(rgb);
@@ -162,23 +107,8 @@ export class Diorama {
       const t = y / gy + dither(x, y) * 0.16;
       return t > 0.97 ? wall : t > 0.82 ? panel2 : t > 0.58 ? panel : night;
     });
-    const [azure, milk] = [rgb(FARM.a), rgb(FARM.c)];
-    this.daySky = paint(w, skyH, (x, y) => {
-      const t = y / gy + dither(x, y) * 0.2;
-      return t < 0.1 ? azure : t < 0.84 ? ICE : milk;
-    });
-
     this.moon = makeMoon(this.R);
-    this.sun = makeSun(this.R);
-    this.rays = [];
     this.aura = makeAura(46);
-    this.rain = makeCloud(41, 30);
-    this.clouds = [
-      { seed: 12, size: 64, x: 0.62, y: 0.1, v: 1.5 },
-      { seed: 27, size: 44, x: 0.9, y: 0.36, v: 2.1 },
-      { seed: 33, size: 36, x: 0.12, y: 0.24, v: 1.8 },
-      { seed: 8, size: 52, x: 0.34, y: 0.06, v: 1.3 },
-    ].map((c) => ({ img: makeCloud(c.seed, c.size), x: c.x * w, y: Math.round(c.y * gy), v: c.v }));
 
     this.stars = [];
     const r = rng(19);
@@ -197,8 +127,8 @@ export class Diorama {
     this.crops = [];
     const r2 = rng(4);
     for (let x = farm + 27, i = 0; x < w - 2; x += 15, i++)
-      this.crops.push({ x, kind: i % 7 < 3 ? "corn" : "wheat", stage: 1 + Math.floor(r2() * 2.4), wet: 0, ripe: 0, pop: 0 });
-    this.hens = w - farm > 90 ? [farm + 74, farm + 118].filter((x) => x < w - 12).map((x, i) => ({ x, to: x, flip: i === 0, next: 900 + i * 1300, moving: false })) : [];
+      this.crops.push({ x, kind: i % 7 < 3 ? "corn" : "wheat", stage: 1 + Math.floor(r2() * 2.4) });
+    this.hens = w - farm > 90 ? [farm + 74, farm + 118].filter((x) => x < w - 12) : [];
   }
 
   /** Dunia siang: siluet jauh, labirin, tanah kebun, pohon, gudang. Latar langit transparan. */
@@ -332,6 +262,7 @@ export class Diorama {
       const X = cx + 6 + Math.floor(r() * (w - cx - 14));
       const Y = gy + 13 + Math.floor(r() * (h - gy - 44));
       const n = 3 + Math.floor(r() * 4);
+      if (this.hidden(X, Y, n)) continue;
       px(c, "k", X - 1, Y, n + 2, 3);
       px(c, "k", X, Y - 1, n, 5);
       px(c, "m", X, Y, n, 3);
@@ -360,10 +291,10 @@ export class Diorama {
       this.windows.push([right + 42, gy - 13, 6, 5], [right + 85, gy - 13, 6, 5]);
       tree(right + 96, 402);
       barn(w - 70);
-    } else if (room > 96) {
-      tree(right + 4, 811);
-      tree(right + 25, 402);
-      barn(w - 72);
+    } else if (room > 84) {
+      tree(right + 2, 811);
+      if (room > 110) tree(right + 25, 402);
+      barn(w - 70);
     } else {
       tree(right + 8, 811);
     }
@@ -375,7 +306,6 @@ export class Diorama {
     for (let y = h - 34; y < h; y++)
       for (let x = 0; x < w; x++) if ((y - h + 35) / 32 > bayer(x, y) + 0.04) u[y * w + x] = page;
     c.putImageData(img, 0, 0);
-    this.land = land;
     this.buildNightLand(u, far);
   }
 
@@ -434,21 +364,22 @@ export class Diorama {
       }
   }
 
-  private drawNight(clock: number, io: Light) {
-    const c = this.n2d;
-    const { w, gy, cx, maze, farm } = this.stage;
+  /** Satu frame. `clock` = jam bersama (ms). */
+  draw(c: CanvasRenderingContext2D, clock: number, io: Light) {
+    const { w, h, gy, cx, maze, farm } = this.stage;
     const L = this.lit!;
     const R = this.R;
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, w, h);
     c.drawImage(this.nightSky, 0, 0);
-    const lift = Math.round(io.scroll * gy * 0.22);
     for (const s of this.stars) {
       const on = Math.floor(clock / 180 + s.beat) % 40;
       if (on < 2) continue;
       c.fillStyle = s.hue;
-      c.fillRect(s.x, s.y + lift, 1, 1);
+      c.fillRect(s.x, s.y, 1, 1);
       if (s.big && on > 8) {
-        c.fillRect(s.x - 1, s.y + lift, 3, 1);
-        c.fillRect(s.x, s.y + lift - 1, 1, 3);
+        c.fillRect(s.x - 1, s.y, 3, 1);
+        c.fillRect(s.x, s.y - 1, 1, 3);
       }
     }
     // bintang jatuh, sekali tiap ±7 detik
@@ -462,7 +393,7 @@ export class Diorama {
         c.fillRect(X + i * 2, Y - i, 2, 1);
       }
     }
-    c.drawImage(this.moon, cx - R, gy - 2 * R + 4 + Math.round(io.scroll * R * 1.5));
+    c.drawImage(this.moon, cx - R, gy - 2 * R + 4);
 
     // lentera berkedip pelan; jari-jarinya berubah per langkah supaya terasa seperti api
     const beat = Math.floor(clock / 140);
@@ -522,11 +453,11 @@ export class Diorama {
     c.fillStyle = MAZE.cream;
     c.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 2, 2);
 
-    for (const cr of this.crops) this.drawCrop(c, this.nightCrops, cr, 0);
-    for (const hen of this.hens) {
-      c.drawImage(this.nightHen, Math.round(hen.x) - 8, gy - 15);
-      const z = (clock / 900 + hen.x * 0.7) % 3;
-      if (z < 2) this.drawZ(c, Math.round(hen.x) + 5, gy - 14 - Math.floor(z * 3));
+    for (const cr of this.crops) c.drawImage(this.nightCrops[cr.stage === 0 ? "seed" : `${cr.kind}${cr.stage}`].img[0], cr.x, gy - 21);
+    for (const x of this.hens) {
+      c.drawImage(this.nightHen, x - 8, gy - 15);
+      const z = (clock / 900 + x * 0.7) % 3;
+      if (z < 2) this.drawZ(c, x + 5, gy - 14 - Math.floor(z * 3));
     }
     // kunang-kunang di atas kebun
     for (let j = 0; j < 14; j++) {
@@ -542,158 +473,18 @@ export class Diorama {
         c.fillRect(X + 1, Y, 1, 1);
       }
     }
+
+    if (io.reveal < 1) {
+      c.globalCompositeOperation = "destination-in";
+      c.fillStyle = this.patterns[Math.floor(clamp(io.reveal, 0, 1) * 16)];
+      c.fillRect(0, 0, w, h);
+      c.globalCompositeOperation = "source-over";
+    }
   }
 
   private drawZ(c: CanvasRenderingContext2D, x: number, y: number) {
     px(c, "c", x, y, 3, 1);
     px(c, "c", x + 1, y + 1, 1, 1);
     px(c, "c", x, y + 2, 3, 1);
-  }
-
-  /* ── siang ── */
-
-  private drawCrop(c: CanvasRenderingContext2D, art: FarmArt["crops"], cr: Crop, clock: number) {
-    const s = art[cr.stage === 0 ? "seed" : `${cr.kind}${cr.stage}`];
-    const sway = Math.floor(clock / 640 + cr.x * 0.07) % 2;
-    c.drawImage(s.img[sway], cr.x, this.stage.gy - 21 - (cr.pop > 0 ? 2 : 0));
-  }
-
-  private drawDay(clock: number, io: Light) {
-    const c = this.d2d;
-    const { w, h, cx, gy } = this.stage;
-    const R = this.R;
-    const A = getArt();
-    c.globalCompositeOperation = "source-over";
-    c.drawImage(this.daySky, 0, 0);
-    const sunk = Math.round(io.scroll * R * 1.5);
-    // sinar berputar 6 langkah per jarak baji; tiap langkah digambar sekali lalu disimpan
-    const reach = Math.round(R * 1.75);
-    const turn = Math.floor(clock / 260) % 6;
-    this.rays[turn] ??= makeRays(R, reach, turn / 6);
-    c.drawImage(this.rays[turn], cx - reach, gy - R + 4 - reach + sunk);
-    c.drawImage(this.sun, cx - R, gy - 2 * R + 4 + sunk);
-    const lift = Math.round(io.scroll * gy * 0.3);
-    for (const cl of this.clouds) {
-      const span = w + cl.img.width * 2;
-      const X = ((((cl.x + (clock / 1000) * cl.v) % span) + span) % span) - cl.img.width;
-      c.drawImage(cl.img, Math.round(X), cl.y + lift);
-    }
-    c.drawImage(this.land, 0, 0);
-    if (this.exit) tile(this.kit, c, exitFrame(this.kit, clock), this.exit[0], this.exit[1]);
-    for (const cr of this.crops) {
-      this.drawCrop(c, A.crops, cr, clock);
-      if (cr.stage === 3 && cr.ripe > 4200) c.drawImage(A.S.star, cr.x + 4, gy - 30 - Math.floor((cr.ripe - 4200) / 90));
-    }
-    for (const hen of this.hens) {
-      const hop = hen.moving && Math.floor(clock / 110) % 2 ? -1 : 0;
-      const peck = !hen.moving && Math.floor((clock + hen.x * 31) / 380) % 5 === 0 ? 1 : 0;
-      c.drawImage(hen.flip ? A.SF.chicken : A.S.chicken, Math.round(hen.x) - 8, gy - 15 + hop + peck);
-    }
-    for (const d of this.drops) {
-      px(c, "W", Math.round(d.x), Math.round(d.y), 1, 3);
-      px(c, "i", Math.round(d.x), Math.round(d.y), 1, 1);
-    }
-    if (this.cloud.on > 0) {
-      c.globalAlpha = Math.ceil(this.cloud.on * 4) / 4;
-      c.drawImage(this.rain, Math.round(this.cloud.x - this.rain.width / 2), Math.round(this.cloud.y - 8));
-      c.globalAlpha = 1;
-    }
-
-    // buang bagian kiri garis fajar, dengan tepi dither
-    const n = this.steps * 2;
-    const edge = Math.round(io.seam) - STEP * this.steps;
-    c.globalCompositeOperation = "destination-out";
-    c.fillStyle = "#000";
-    if (edge > 0) c.fillRect(0, 0, edge, h);
-    for (let i = 0; i < n; i++) {
-      c.fillStyle = this.patterns[16 - Math.round(((i + 1) / (n + 1)) * 16)];
-      c.fillRect(edge + i * STEP, 0, STEP, h);
-    }
-    c.globalCompositeOperation = "source-over";
-  }
-
-  /* ── hidup ── */
-
-  private live(dt: number, io: Light) {
-    const { gy, w, farm } = this.stage;
-    const over = io.pointer && io.pointer.x > io.seam + 8 && io.pointer.y < gy + 10;
-    const cl = this.cloud;
-    if (over && io.pointer) {
-      const k = cl.on > 0.05 ? Math.min(1, dt / 130) : 1;
-      cl.x += (io.pointer.x - cl.x) * k;
-      cl.y += (Math.min(io.pointer.y, gy - 34) - cl.y) * k;
-      cl.on = Math.min(1, cl.on + dt / 160);
-      if (this.drops.length < 40 && Math.random() < dt / 26)
-        this.drops.push({ x: cl.x - 11 + Math.random() * 22, y: cl.y + 5, v: 0.1 });
-    } else cl.on = Math.max(0, cl.on - dt / 220);
-
-    for (let i = this.drops.length - 1; i >= 0; i--) {
-      const d = this.drops[i];
-      d.v = Math.min(0.26, d.v + dt * 0.0006);
-      d.y += d.v * dt;
-      if (d.y < gy - 8) continue;
-      this.drops.splice(i, 1);
-      for (const cr of this.crops) if (Math.abs(cr.x + 8 - d.x) < 9) cr.wet += 1;
-    }
-    this.grow += dt;
-    const auto = this.grow > 2300;
-    if (auto) this.grow = 0;
-    const lucky = auto ? Math.floor(Math.random() * this.crops.length) : -1;
-    this.crops.forEach((cr, i) => {
-      cr.pop = Math.max(0, cr.pop - dt);
-      if (cr.stage < 3 && (cr.wet >= 5 || i === lucky)) {
-        cr.stage++;
-        cr.wet = 0;
-        cr.pop = 120;
-      }
-      if (cr.stage === 3) {
-        cr.ripe += dt;
-        if (cr.ripe > 5400) {
-          cr.stage = 0;
-          cr.ripe = 0;
-          cr.wet = 0;
-        }
-      }
-    });
-    for (const hen of this.hens) {
-      hen.next -= dt;
-      if (hen.moving) {
-        const d = hen.to - hen.x;
-        const step = dt * 0.016;
-        if (Math.abs(d) <= step) {
-          hen.x = hen.to;
-          hen.moving = false;
-          hen.next = 700 + Math.random() * 2600;
-        } else hen.x += Math.sign(d) * step;
-      } else if (hen.next <= 0) {
-        hen.to = clamp(hen.x + (Math.random() - 0.5) * 44, farm + 36, w - 10);
-        hen.flip = hen.to < hen.x;
-        hen.moving = true;
-      }
-    }
-  }
-
-  /** Satu frame. `clock` jam bersama (ms), `dt` jarak dari frame sebelumnya. */
-  draw(ctx: CanvasRenderingContext2D, dt: number, clock: number, io: Light) {
-    const { w, h } = this.stage;
-    if (dt > 0) this.live(dt, io);
-    const band = STEP * this.steps;
-    ctx.imageSmoothingEnabled = false;
-    ctx.globalCompositeOperation = "source-over";
-    ctx.clearRect(0, 0, w, h);
-    if (io.seam > -band) {
-      this.drawNight(clock, io);
-      ctx.drawImage(this.night, 0, 0);
-    }
-    if (io.seam < w + band) {
-      this.drawDay(clock, io);
-      ctx.drawImage(this.day, 0, 0);
-    }
-    if (io.reveal < 1) {
-      ctx.globalCompositeOperation = "destination-in";
-      ctx.fillStyle = this.patterns[Math.floor(clamp(io.reveal, 0, 1) * 16)];
-      ctx.fillRect(0, 0, w, h);
-      ctx.globalCompositeOperation = "source-over";
-    }
   }
 }

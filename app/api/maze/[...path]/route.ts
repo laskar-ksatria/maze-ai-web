@@ -1,5 +1,5 @@
 /**
- * Proxy ke backend Maze AI dan Farm AI (pixel-maze-backend). URL dan API key backend hanya ada di
+ * Proxy ke backend Maze AI, Farm AI, dan Mail AI (pixel-maze-backend). URL dan API key backend hanya ada di
  * server (MAZE_API_URL / MAZE_API_KEY), browser cukup memanggil /api/maze/*.
  *
  * Hanya endpoint yang dipakai frontend yang diteruskan (bukan proxy terbuka), dengan
@@ -18,7 +18,7 @@ const CONNECT_TIMEOUT_MS = 10_000;
 /** Sama dengan batas body backend (MAX_BODY_BYTES). */
 const MAX_BODY_BYTES = 4 * 1024;
 
-type Route = { method: "GET" | "POST"; path: RegExp; query?: string[]; stream?: true; open?: true };
+type Route = { method: "GET" | "POST" | "DELETE"; path: RegExp; query?: string[]; stream?: true; open?: true };
 
 const ID = "[0-9A-Za-z-]{1,64}";
 const ROUTES: Route[] = [
@@ -30,6 +30,11 @@ const ROUTES: Route[] = [
   // kebun bersama: hanya ditonton. `reset` butuh X-Admin-Key dan sengaja tidak diteruskan.
   { method: "GET", path: /^farms\/main$/ },
   { method: "GET", path: /^farms\/main\/stream$/, stream: true },
+  // Tukang Pos: satu ban bersama. `post/admin/*` butuh X-Admin-Key dan sengaja tidak diteruskan.
+  { method: "GET", path: /^post$/ },
+  { method: "GET", path: /^post\/stream$/, query: ["last_event_id"], stream: true },
+  { method: "POST", path: /^post\/messages$/ },
+  { method: "DELETE", path: /^post\/messages\/u_[0-9a-z]{12}$/ },
   { method: "POST", path: /^visits$/ },
   { method: "GET", path: /^health$/, open: true },
 ];
@@ -111,4 +116,4 @@ async function proxy(req: NextRequest, { params }: { params: Promise<{ path: str
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: out });
 }
 
-export { proxy as GET, proxy as POST };
+export { proxy as GET, proxy as POST, proxy as DELETE };

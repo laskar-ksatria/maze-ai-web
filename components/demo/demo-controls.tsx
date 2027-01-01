@@ -6,9 +6,9 @@ import { PixelButton } from "@/components/ui/pixel-button";
 import { PixelIcon } from "@/components/kit/pixel-icon";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LogViewer } from "@/components/demo/demo-log";
-import { FarmButtons } from "@/components/farm/farm-controls";
 import { track } from "@/lib/analytics";
-import { useGameResult, useGameSnapshot, useGameStatus, useReducedMotion, useSection } from "@/lib/hooks";
+import { useGameResult, useGameSnapshot, useGameStatus, useReducedMotion } from "@/lib/hooks";
+import { glideTo } from "@/lib/site/scroll";
 import {
   getGame,
   isBusyStatus,
@@ -47,11 +47,10 @@ export function useDemoActions() {
     const game = getGame();
     if (isBusyStatus(game.status)) return;
     if (reveal) {
-      // dari bar bawah: bawa demo ke layar dulu supaya prosesnya terlihat
-      const title = document.getElementById("demo-title");
-      if (title && title.getBoundingClientRect().top > window.innerHeight * 0.5) {
-        document.getElementById("demo")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-      }
+      // dari bar bawah: bawa labirinnya ke layar dulu supaya prosesnya terlihat
+      const stage = document.getElementById("maze-stage");
+      const box = stage?.getBoundingClientRect();
+      if (stage && box && (box.top > window.innerHeight * 0.6 || box.top < -box.width * 0.4)) glideTo(stage);
     }
     if (game.status === "idle") {
       track("maze_play", { difficulty: game.difficulty ?? "default" });
@@ -67,7 +66,7 @@ export function useDemoActions() {
   return { status, primary, reset, stop };
 }
 
-function PlayResetButtons({ reveal = false, className }: { reveal?: boolean; className?: string }) {
+export function PlayResetButtons({ reveal = false, className }: { reveal?: boolean; className?: string }) {
   const { status, primary, reset, stop } = useDemoActions();
   const busy = isBusyStatus(status);
   const playing = status === "starting" || status === "running" || status === "stopping";
@@ -209,8 +208,8 @@ function RunOptions() {
       : null;
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-8">
-      <div className="flex items-center gap-3">
+    <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 xl:contents">
+      <div className="flex items-center gap-3 xl:col-start-1 xl:row-span-2 xl:row-start-1">
         <span id="difficulty-label" className="font-pixel text-sm text-sand">
           Difficulty
         </span>
@@ -229,7 +228,7 @@ function RunOptions() {
           ))}
         </ToggleGroup>
       </div>
-      <p className="text-sm text-muted-foreground tabular-nums lg:text-right">
+      <p className="min-w-0 text-sm text-muted-foreground tabular-nums xl:col-start-2 xl:row-start-2 xl:self-start">
         {shape ?? (difficulty ? DIFFICULTY[difficulty].hint : "the server picks until you choose")}
       </p>
     </div>
@@ -237,46 +236,21 @@ function RunOptions() {
 }
 
 /**
- * Atas demo. Baris 1: status di kiri; kanan = tombol Logs (+ Reset/Stop & aksi utama di desktop;
- * di mobile keduanya di bar bawah). Baris 2: difficulty.
+ * Atas demo. Mulai xl semuanya satu baris: difficulty, status (dua baris), lalu Logs + Reset/Stop +
+ * aksi utama. Di bawah itu: difficulty dulu, lalu status dan tombol; urutan Tab selalu sama dengan yang terlihat. Di mobile Reset dan aksi utama
+ * pindah ke bar bawah (ThumbBar).
  */
 export function DemoControls() {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-6">
-        <p className="min-w-0 font-mono text-sm text-muted-foreground tabular-nums" aria-live="off">
-          <StatusText />
-        </p>
-        <div className="flex shrink-0 items-center gap-3">
-          <LogViewer />
-          <PlayResetButtons className="hidden md:flex" />
-        </div>
-      </div>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-4 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:gap-x-8 xl:gap-y-0">
       <RunOptions />
-    </div>
-  );
-}
-
-/**
- * Bar bawah khusus mobile: aksi utama di jangkauan jempol. Tombol kebun di section Farm (tema
- * siang), berganti ke tombol labirin di section Maze (tema malam). Hero punya tombolnya sendiri.
- */
-export function DemoBar() {
-  const section = useSection();
-  const shown = section === "maze" || section === "farm";
-  // isi terakhir dipertahankan selama bar meluncur keluar
-  const [last, setLast] = useState<"maze" | "farm">("farm");
-  if (shown && section !== last) setLast(section);
-  return (
-    <div
-      inert={!shown}
-      className={cn(
-        "fixed inset-x-0 bottom-0 z-40 border-t-2 border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-[translate] duration-300 ease-out-expo motion-reduce:transition-none md:hidden",
-        last === "farm" && "day border-t-3",
-        !shown && "translate-y-full",
-      )}
-    >
-      {last === "farm" ? <FarmButtons /> : <PlayResetButtons reveal />}
+      <p className="min-w-0 font-mono text-sm text-muted-foreground tabular-nums xl:col-start-2 xl:row-start-1 xl:self-end" aria-live="off">
+        <StatusText />
+      </p>
+      <div className="flex shrink-0 items-center gap-3 xl:col-start-3 xl:row-span-2 xl:row-start-1">
+        <LogViewer />
+        <PlayResetButtons className="hidden md:flex" />
+      </div>
     </div>
   );
 }

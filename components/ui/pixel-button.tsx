@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import Link from "next/link";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -30,6 +31,8 @@ export function PixelButton({
   size = "md",
   href,
   external = false,
+  rel = "noopener noreferrer",
+  transitionTypes,
   children,
   className,
   faceClassName,
@@ -39,13 +42,26 @@ export function PixelButton({
     href?: string;
     /** buka di tab baru */
     external?: boolean;
+    /** hanya untuk link `external` */
+    rel?: string;
+    /** arah sapuan saat pindah halaman, hanya untuk link di dalam situs */
+    transitionTypes?: string[];
   }) {
   const face = <span className={cn(faceVariants({ tone, size }), faceClassName)}>{children}</span>;
   const variant = tone === "primary" ? "pixel" : "pixel-secondary";
+  if (href?.startsWith("/")) {
+    return (
+      <Button asChild variant={variant} size="px" className={className}>
+        <Link href={href} transitionTypes={transitionTypes}>
+          {face}
+        </Link>
+      </Button>
+    );
+  }
   if (href) {
     return (
       <Button asChild variant={variant} size="px" className={className}>
-        <a href={href} {...(external && { target: "_blank", rel: "noopener noreferrer" })}>
+        <a href={href} {...(external && { target: "_blank", rel })}>
           {face}
           {external && <span className="sr-only"> (opens in a new tab)</span>}
         </a>

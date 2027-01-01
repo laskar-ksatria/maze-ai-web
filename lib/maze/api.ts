@@ -194,7 +194,8 @@ export function getSessionId(): string {
   }
 }
 
-function forgetSession() {
+/** Session ditolak server: request berikutnya memakai UUID baru. */
+export function forgetSession() {
   memorySession = null;
   try {
     localStorage.removeItem(SESSION_KEY);

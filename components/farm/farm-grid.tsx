@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 import { BrainIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { FarmPanel } from "@/components/farm/farm-panel";
+import { Panel } from "@/components/kit/panel";
 import { sourceText } from "@/components/farm/farm-log";
 import { useFarm } from "@/lib/hooks";
 import { COLS, ROWS } from "@/lib/farm/layout";
@@ -163,7 +163,8 @@ function FarmArray() {
 
 export function FarmAiViewer({ className }: { className?: string }) {
   return (
-    <FarmPanel
+    <Panel
+      theme="farm"
       panel="farm_ai_view"
       title="Inside the farm AI"
       description="The farm right now, the text the model reads before every job, and its last answer."
@@ -179,6 +180,6 @@ export function FarmAiViewer({ className }: { className?: string }) {
         <FarmArray />
         <ModelExchange />
       </div>
-    </FarmPanel>
+    </Panel>
   );
 }

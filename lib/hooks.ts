@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { ensureKit, getKitState, getServerKitState, subscribeKit } from "@/lib/kit/kit";
 import { EMPTY_LINES, SERVER_SNAPSHOT, getGame } from "@/lib/maze/game";
 import { FARM_SERVER_VIEW, getFarm } from "@/lib/farm/store";
+import { MAIL_SERVER_VIEW, getMail, type MailView } from "@/lib/mail/store";
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
 
@@ -85,30 +86,51 @@ export function useFarmerAsleep() {
   return useSyncExternalStore(subFarm, asleepFarm, () => false);
 }
 
-function subscribeScroll(fn: () => void) {
-  window.addEventListener("scroll", fn, { passive: true });
-  window.addEventListener("resize", fn, { passive: true });
-  return () => {
-    window.removeEventListener("scroll", fn);
-    window.removeEventListener("resize", fn);
-  };
+/* ── Mail AI ── */
+
+const subMail = (fn: () => void) => getMail().subscribe(fn);
+
+/**
+ * Satu bagian dari ban berjalan Mail AI. Keadaannya berganti tiap kata yang dibaca, jadi ambil secukupnya: `pick` harus mengembalikan nilai sederhana atau objek yang sudah ada di MailView.
+ */
+export function useMail<T>(pick: (v: MailView) => T): T {
+  return useSyncExternalStore(
+    subMail,
+    () => pick(getMail().getSnapshot()),
+    () => pick(MAIL_SERVER_VIEW),
+  );
 }
 
-export type Section = "hero" | "maze" | "farm" | "footer";
-const topOf = (id: string) => document.getElementById(id)?.getBoundingClientRect().top ?? Infinity;
-
-/** Section yang sedang mengisi sebagian besar layar, dihitung dari bawah ke atas. */
-function sectionNow(): Section {
-  const vh = window.innerHeight;
-  if (topOf("credit") < vh * 0.6) return "footer";
-  if (topOf("demo") < vh * 0.5) return "maze";
-  if (topOf("farm") < vh * 0.5) return "farm";
-  return "hero";
-}
-
-/** Section aktif (dipakai dock navigasi dan bar aksi mobile). Server: hero. */
-export function useSection() {
-  return useSyncExternalStore(subscribeScroll, sectionNow, (): Section => "hero");
+/**
+ * Kemajuan gulir 0..1 melewati elemen yang lebih tinggi dari layar (isinya `sticky`): 0 saat tepi
+ * atasnya menyentuh atas layar, 1 saat tepi bawahnya menyentuh bawah layar. `fn` dipanggil sekali saat
+ * dipasang, lalu setiap kali nilainya berubah; tulis hasilnya langsung ke DOM atau canvas, bukan ke state.
+ */
+export function useScrub(ref: RefObject<HTMLElement | null>, fn: (progress: number) => void) {
+  const latest = useRef(fn);
+  useEffect(() => {
+    latest.current = fn;
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let last = -1;
+    const read = () => {
+      const box = el.getBoundingClientRect();
+      const room = box.height - window.innerHeight;
+      const p = room > 0 ? Math.min(1, Math.max(0, -box.top / room)) : box.top < 0 ? 1 : 0;
+      if (p === last) return;
+      last = p;
+      latest.current(p);
+    };
+    read();
+    window.addEventListener("scroll", read, { passive: true });
+    window.addEventListener("resize", read, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", read);
+      window.removeEventListener("resize", read);
+    };
+  }, [ref]);
 }
 
 const DESKTOP = "(min-width: 768px)";

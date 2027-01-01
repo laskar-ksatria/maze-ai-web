@@ -1,22 +1,27 @@
 "use client";
 
-import { useEffect } from "react";
-import { setLenis } from "@/lib/site/journey";
+import { useEffect, useRef } from "react";
+import { setLenis } from "@/lib/site/scroll";
 
 /**
- * Gulir halus (Lenis) dan koreografi scroll seluruh halaman, berbasis atribut data:
+ * Gulir halus (Lenis) dan koreografi scroll satu halaman, berbasis atribut data. Dipasang di dalam
+ * pembungkus halamannya dan hanya menyentuh isi pembungkus itu: halaman yang sudah ditinggalkan tetap ada di
+ * DOM (disembunyikan Activity), dan efek ini dipasang ulang saat halamannya tampil lagi.
  *   [data-reveal]  naik + muncul, di-batch per baris
- *   [data-jump]    huruf melompat masuk satu per satu
  *   [data-crt]     layar labirin menyala seperti CRT
- *   [data-grow]    peta kebun tumbuh dari bawah ke atas, per langkah pixel
- *   [data-drift]   bergeser ke tempatnya mengikuti gulir, mulai sejauh nilainya (% tinggi sendiri)
+ *   [data-grow]    tumbuh dari bawah ke atas, per langkah pixel
+ *   [data-words]   kata-katanya melompat masuk satu per satu
  *   [data-type]    teks diketik huruf demi huruf
  *
+ * Hanya elemen yang masih di bawah layar yang dianimasikan; yang sudah terlihat tidak disentuh.
  * GSAP dan Lenis dimuat dinamis setelah hidrasi supaya tidak membebani first paint. Semuanya
  * hanya aktif bila pengguna tidak memilih reduced motion.
  */
 export function MotionDirector() {
+  const here = useRef<HTMLSpanElement>(null);
   useEffect(() => {
+    const scope = here.current?.parentElement;
+    if (!scope) return;
     let cancelled = false;
     let cleanup: (() => void) | undefined;
 
@@ -44,7 +49,7 @@ export function MotionDirector() {
         gsap.ticker.lagSmoothing(0);
 
         const below = (el: Element) => el.getBoundingClientRect().top > window.innerHeight * 0.92;
-        const q = (sel: string) => gsap.utils.toArray<HTMLElement>(sel).filter(below);
+        const q = (sel: string) => gsap.utils.toArray<HTMLElement>(sel, scope).filter(below);
 
         const reveal = q("[data-reveal]");
         if (reveal.length) {
@@ -57,18 +62,18 @@ export function MotionDirector() {
           });
         }
 
-        for (const el of q("[data-jump]")) {
+        for (const el of q("[data-words]")) {
           gsap.fromTo(
-            el.children,
-            { yPercent: 70, autoAlpha: 0 },
+            el.querySelectorAll("[data-word]"),
+            { yPercent: 60, autoAlpha: 0 },
             {
               yPercent: 0,
               autoAlpha: 1,
-              duration: 0.45,
+              duration: 0.4,
               ease: "steps(5)",
-              stagger: 0.09,
+              stagger: { each: 0.06, ease: "power1.in" },
               clearProps: "all",
-              scrollTrigger: { trigger: el, start: "top 95%", once: true },
+              scrollTrigger: { trigger: el, start: "top 88%", once: true },
             },
           );
         }
@@ -96,18 +101,6 @@ export function MotionDirector() {
               ease: "steps(15)",
               clearProps: "clipPath",
               scrollTrigger: { trigger: el, start: "top 82%", once: true },
-            },
-          );
-        }
-
-        for (const el of gsap.utils.toArray<HTMLElement>("[data-drift]")) {
-          gsap.fromTo(
-            el,
-            { yPercent: Number(el.dataset.drift) },
-            {
-              yPercent: 0,
-              ease: "none",
-              scrollTrigger: { trigger: el.parentElement, start: "top bottom", end: "center 45%", scrub: true },
             },
           );
         }
@@ -147,5 +140,5 @@ export function MotionDirector() {
     };
   }, []);
 
-  return null;
+  return <span ref={here} hidden />;
 }

@@ -19,7 +19,6 @@ import {
 import { bayer, dither, h2, hsh, rng, vn } from "@/lib/farm/noise";
 import {
   COLS,
-  DEFAULT_SEED,
   HAYS,
   LAMPS,
   ROWS,
@@ -36,8 +35,6 @@ import type { FarmStore, Job } from "@/lib/farm/store";
 
 export const WORLD_W = COLS * 16;
 export const WORLD_H = ROWS * 16;
-export const STRIP_W = 112;
-export const STRIP_H = 48;
 
 const ICON: Record<Job, "drop" | "sprout" | "star" | "sack"> = {
   water: "drop",
@@ -780,63 +777,6 @@ export function drawWorld(c: CanvasRenderingContext2D, sim: FarmStore, clock: nu
     px(c, "k", X - 1, Y - 1, 194, 122);
     c.drawImage(room, X, Y);
   }
-}
-
-/* ── strip banner: jalan → siram → jalan → siram ──────────────────────── */
-
-const STRIP_CYCLE = 7600;
-
-export function drawStrip(c: CanvasRenderingContext2D, clock: number) {
-  const A = getArt();
-  const { bg } = background(DEFAULT_SEED, A);
-  const t = clock % STRIP_CYCLE;
-  c.imageSmoothingEnabled = false;
-  // rumput di atas, bedeng di tengah, jalan di bawah: dipotong dari latar kebun
-  c.drawImage(bg, 208, 48, 112, 16, 0, 0, 112, 16);
-  c.drawImage(bg, 208, 48, 16, 16, 0, 16, 16, 16);
-  c.drawImage(bg, 224, 48, 16, 16, 96, 16, 16, 16);
-  c.drawImage(bg, 208, 64, 112, 16, 0, 32, 112, 16);
-  let x = 0;
-  let dir: Dir = "right";
-  let act: { i: number; p: number } | null = null;
-  let wetUp = 0;
-  let moving = false;
-  let tt = t;
-  let done = true;
-  for (let i = 1; i <= 5; i++) {
-    if (tt < 420) {
-      x = i - 1 + tt / 420;
-      moving = true;
-      done = false;
-      break;
-    }
-    tt -= 420;
-    if (tt < 800) {
-      x = i;
-      dir = "up";
-      act = { i, p: tt / 800 };
-      wetUp = i - 1;
-      done = false;
-      break;
-    }
-    tt -= 800;
-    wetUp = i;
-  }
-  if (done) {
-    if (tt < 420) {
-      x = 5 + tt / 420;
-      moving = true;
-    } else {
-      x = 6;
-      dir = "down";
-    }
-  }
-  for (let i = 1; i <= 5; i++) {
-    c.drawImage(soilTile(i <= wetUp, { n: true, s: true, w: i === 1, e: i === 5 }), i * 16, 16);
-    drawCrop(c, A, i <= wetUp ? "wheat3" : "wheat2", i * 16, 16, clock);
-  }
-  drawRobot(c, A, x * 16, 32, dir, moving, clock, clock);
-  if (act) drawFx(c, A, "water", act.i * 16, 16, x * 16, 32, act.p);
 }
 
 /** Ikon 8×8 untuk antrian kebutuhan. */
